@@ -11,11 +11,12 @@ import {
   type Topic,
   type TaskNode,
   type CheckState,
+  type Density,
   checkState,
   progress,
+  indentPx,
+  isIndentCapped,
 } from '../../utils/tree';
-
-const INDENT = 18; // px per tier
 
 export type TaskField = HTMLTextAreaElement;
 
@@ -23,6 +24,7 @@ export interface TaskTreeProps {
   topic: Topic | null;
   rev: number;
   focusedTaskId: string | null;
+  density: Density;
   overlayContainer: Element | null;
   fmtRemaining: (endsAt: number) => string;
   onFocusTask: (id: string, field: TaskField) => void;
@@ -104,6 +106,7 @@ function GripIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
 interface TaskRowProps {
   node: TaskNode;
   depth: number;
+  density: Density;
   canDrag: boolean;
   rev: number;
   focusedTaskId: string | null;
@@ -124,6 +127,7 @@ interface TaskRowProps {
 function TaskRow({
   node,
   depth,
+  density,
   canDrag,
   rev,
   focusedTaskId,
@@ -146,6 +150,7 @@ function TaskRow({
   const state = checkState(node);
   const prog = progress(node);
   const timerDone = !!node.timer && node.timer.endsAt <= Date.now();
+  const capped = isIndentCapped(depth, density);
 
   // Uncontrolled field: React must not reset the DOM value back to the last
   // rendered prop after each keystroke (no re-render happens while typing —
@@ -190,7 +195,7 @@ function TaskRow({
         (node.id === focusedTaskId ? ' row-active' : '') +
         (timerDone ? ' row-timer-done' : '')
       }
-      style={{ paddingLeft: `${(depth - 1) * INDENT + 4}px` }}
+      style={{ paddingLeft: `${indentPx(depth, density)}px` }}
       onMouseDown={handleRowMouseDown}
       onTouchStart={handleRowTouchStart}
     >
@@ -223,6 +228,17 @@ function TaskRow({
         </button>
       ) : (
         <span className="mt-0.5 h-6 w-6 shrink-0" />
+      )}
+
+      {capped && (
+        <span
+          data-depth-chip={node.id}
+          data-no-drag
+          title={`Nesting level ${depth}`}
+          className="mt-1 shrink-0 rounded bg-neutral-100 px-1 text-[10px] leading-4 tabular-nums text-neutral-400"
+        >
+          L{depth}
+        </span>
       )}
 
       <button
@@ -332,11 +348,13 @@ function TaskRow({
 function DragOverlayRow({
   node,
   depth,
+  density,
   isFocused,
   fmtRemaining,
 }: {
   node: TaskNode;
   depth: number;
+  density: Density;
   isFocused: boolean;
   fmtRemaining: (endsAt: number) => string;
 }) {
@@ -352,7 +370,7 @@ function DragOverlayRow({
         'flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
         (isFocused ? 'border-neutral-400 bg-neutral-50/95' : 'border-neutral-300')
       }
-      style={{ paddingLeft: `${(depth - 1) * INDENT + 4}px` }}
+      style={{ paddingLeft: `${indentPx(depth, density)}px` }}
     >
       <span className="flex h-5 w-4 shrink-0 items-center justify-center text-neutral-500">
         <GripIcon />
@@ -442,6 +460,7 @@ function SiblingList(props: SiblingListProps) {
             <TaskRow
               node={node}
               depth={depth}
+              density={props.density}
               canDrag={canDrag}
               rev={rev}
               focusedTaskId={focusedTaskId}
@@ -476,6 +495,7 @@ function SiblingList(props: SiblingListProps) {
             <DragOverlayRow
               node={activeNode}
               depth={depth}
+              density={props.density}
               isFocused={focusedTaskId === activeNode.id}
               fmtRemaining={fmtRemaining}
             />

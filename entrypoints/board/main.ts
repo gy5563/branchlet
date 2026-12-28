@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import {
   type Topic,
   type TaskNode,
+  type Density,
   loadTopics,
   sanitizeTopics,
   saveTopics,
@@ -78,6 +79,8 @@ let restoreDock: (() => void) | null = null;
 
 // UI-only: the task row the user is currently working in (a persistent "you are here" marker).
 let focusedTaskId: string | null = null;
+// Row indentation density, derived from the tree pane's width (see syncDensity).
+let density: Density = 'comfortable';
 let fadeOn = false;
 let treeRev = 0;
 // Board window id while the list is floated, so docking can bring it back.
@@ -473,6 +476,7 @@ function renderTree(focusId?: string | null, caret?: number | null) {
     topic: t,
     rev: treeRev,
     focusedTaskId,
+    density,
     overlayContainer: treeEl.ownerDocument.body,
     fmtRemaining,
     onFocusTask: (id, field) => {
