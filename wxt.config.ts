@@ -54,7 +54,7 @@ const JSPDF_UNUSED_DEPS = new Set(['html2canvas', 'canvg', 'dompurify']);
 // bundles (a) optional dynamic imports for doc.html()/SVG (html2canvas, canvg,
 // dompurify — ~379 KB, including core-js's `Function('return this')()`), and
 // (b) an unused `pdfobjectnewwindow` output mode that injects a cdnjs <script>.
-// Fission only uses vector primitives + `output('blob')`, so stub the unused
+// Branchlet only uses vector primitives + `output('blob')`, so stub the unused
 // deps and strip the cdnjs script-injection branch at build time.
 function sanitizeJspdfForCws() {
   const pdfObjectBranch =
@@ -109,7 +109,7 @@ function inlineFontUrls() {
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'Fission',
+    name: 'Branchlet',
     description:
       'Break big tasks into small steps that float on top — nested to-do lists in a Picture-in-Picture window.',
     minimum_chrome_version: '116',

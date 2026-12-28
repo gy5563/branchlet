@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="./public/icon/128.png" width="72" height="72" alt="Fission logo" />
+<img src="./public/icon/128.png" width="72" height="72" alt="Branchlet logo" />
 
-# Fission
+# Branchlet
 
 **Break big tasks into small steps that float on top.**
 
@@ -21,7 +21,7 @@ Type a task, press Enter for the next one, Tab to nest it. When it's time to wor
 
 ## Screenshots
 
-<img src="./store-assets/01-nested-checklists.png" alt="Fission nested checklists" width="840" />
+<img src="./store-assets/01-nested-checklists.png" alt="Branchlet nested checklists" width="840" />
 
 <table>
   <tr>
@@ -57,8 +57,8 @@ The **⋯** menu in the header keeps the rest out of the way until you ask for i
 Requires **Chrome 116+** (for [Document Picture-in-Picture][pip-docs]) and [pnpm](https://pnpm.io/).
 
 ```sh
-git clone https://github.com/gy5563/fission.git
-cd fission
+git clone https://github.com/gy5563/branchlet.git
+cd branchlet
 pnpm install
 pnpm build
 ```
@@ -67,7 +67,7 @@ Load the unpacked extension in Chrome:
 
 1. Open `chrome://extensions` and enable **Developer mode**
 2. Click **Load unpacked** and select `.output/chrome-mv3`
-3. Click the Fission toolbar icon — the board opens directly, with a blank row ready to type into
+3. Click the Branchlet toolbar icon — the board opens directly, with a blank row ready to type into
 
 ## Keyboard Shortcuts
 
@@ -115,7 +115,7 @@ Built with **WXT**, **React 19**, **Tailwind CSS v4**, **dnd-kit**, and **jsPDF*
 | `entrypoints/board/` | Topic sidebar, inline-field checklist tree, Document PiP host, ⋯ menu (timer, export, fade) |
 | `DESIGN.md` | Design language: ink-on-paper tokens, IBM Plex typography roles, elevation, do's and don'ts |
 | `public/fonts/` | Bundled IBM Plex latin subsets (woff2, inlined at build for PiP) + Noto Sans CJK for PDF export |
-| `public/icon/` | MV3 PNG icons (`16`–`128` px); source vector in `docs/fission-logo.svg` |
+| `public/icon/` | MV3 PNG icons (`16`–`128` px); source vector in `docs/branchlet-logo.svg` |
 
 </details>
 
@@ -123,7 +123,7 @@ Built with **WXT**, **React 19**, **Tailwind CSS v4**, **dnd-kit**, and **jsPDF*
 
 Distributed under the MIT License. See [LICENSE](./LICENSE) for details.
 
-[repo-url]: https://github.com/gy5563/fission
+[repo-url]: https://github.com/gy5563/branchlet
 [pip-docs]: https://developer.chrome.com/docs/web-platform/document-picture-in-picture
 [chrome-badge]: https://img.shields.io/badge/Chrome-116%2B-18181b?style=flat-square&logo=googlechrome&logoColor=white
 [mv3-badge]: https://img.shields.io/badge/Manifest-V3-18181b?style=flat-square

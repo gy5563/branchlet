@@ -28,7 +28,7 @@
       <stop offset="1" stop-color="#c2b292"/>
     </linearGradient>
   </defs>
-  <title>Fission Logo</title>
+  <title>Branchlet Logo</title>
   <!-- Glyph only (no backing badge): one root task branching into three tasks —
        active/floating (green) on top, two identical todo tasks below; everything
        except the green active node is one light-beige family; diagonal gradients (light

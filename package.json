@@ -1,6 +1,6 @@
 {
-  "name": "fission",
-  "description": "Fission — break big tasks into small steps that float on top.",
+  "name": "branchlet",
+  "description": "Branchlet — break big tasks into small steps that float on top.",
   "private": true,
   "version": "0.3.0",
   "type": "module",

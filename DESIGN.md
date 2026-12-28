@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: Fission
+name: Branchlet
 description: Ink on paper — a quiet, typographic outliner whose tasks float on top of your work.
 colors:
   paper: "#f5f1ea"
@@ -38,7 +38,7 @@ omitted:
 
 ## Overview
 
-Fission is a local-only, keyboard-first outliner: tasks are edited in place in a Chrome window or a floating Document Picture-in-Picture window, and every keystroke persists. The interface reads as ink on paper — warm paper surfaces, dark ink type, hairline rules, and a single green accent reserved for where you are working. IBM Plex carries the voice: Serif for the wordmark and topic title, Sans for task text and controls, Mono for counts, timers, and level chips.
+Branchlet is a local-only, keyboard-first outliner: tasks are edited in place in a Chrome window or a floating Document Picture-in-Picture window, and every keystroke persists. The interface reads as ink on paper — warm paper surfaces, dark ink type, hairline rules, and a single green accent reserved for where you are working. IBM Plex carries the voice: Serif for the wordmark and topic title, Sans for task text and controls, Mono for counts, timers, and level chips.
 
 ## Colors
 

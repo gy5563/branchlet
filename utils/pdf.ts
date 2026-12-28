@@ -63,8 +63,8 @@ const cleanUnicode = (s: string) =>
 // CJK (OFL-1.1, bundled under public/fonts; Latin + CJK + symbols) instead.
 // Fetched lazily and cached across exports, so Latin-only topics never pay the
 // ~13 MB cost.
-const CJK_FONT = 'FissionCJK';
-const CJK_FONT_FILE = 'FissionCJK-Regular.ttf';
+const CJK_FONT = 'BranchletCJK';
+const CJK_FONT_FILE = 'BranchletCJK-Regular.ttf';
 let cjkFontB64: string | null = null;
 async function loadCjkFontB64(): Promise<string> {
   if (cjkFontB64 !== null) return cjkFontB64;
@@ -123,7 +123,7 @@ export async function exportTopicPdf(topic: Topic, targetDoc: Document = documen
   doc.setFontSize(9);
   doc.setTextColor(115, 115, 115);
   doc.text(
-    `${p.done}/${p.total} done · ${new Date().toISOString().slice(0, 10)} · Fission`,
+    `${p.done}/${p.total} done · ${new Date().toISOString().slice(0, 10)} · Branchlet`,
     pageW - margin,
     32,
     { align: 'right' },
@@ -258,5 +258,5 @@ export async function exportTopicPdf(topic: Topic, targetDoc: Document = documen
   }
 
   const date = new Date().toISOString().slice(0, 10);
-  downloadBlob(`fission-${slugify(topic.title)}-${date}.pdf`, doc.output('blob'), targetDoc);
+  downloadBlob(`branchlet-${slugify(topic.title)}-${date}.pdf`, doc.output('blob'), targetDoc);
 }

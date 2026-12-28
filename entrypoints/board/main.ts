@@ -99,7 +99,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
     <aside class="flex w-56 shrink-0 flex-col border-r border-rule bg-paper">
       <div class="flex items-center gap-1.5 px-3 pb-2 pt-3">
         <img src="/icon/32.png" width="20" height="20" alt="" class="-ml-1 select-none" />
-        <span class="font-serif text-[17px] font-semibold leading-none">Fission</span>
+        <span class="font-serif text-[17px] font-semibold leading-none">Branchlet</span>
         <span id="saved" class="ml-auto font-mono text-[10px] text-ink-3"></span>
       </div>
       <div class="px-3 pb-3">
@@ -311,7 +311,7 @@ function renderTopics() {
         renderTopics();
         if (activeId === t.id) {
           titleInput.value = t.title;
-          if (pipWin && !pipWin.closed) pipWin.document.title = `Fission — ${t.title}`;
+          if (pipWin && !pipWin.closed) pipWin.document.title = `Branchlet — ${t.title}`;
         }
       };
       input.addEventListener('blur', commit);
@@ -575,7 +575,7 @@ function renderTopicView() {
   if (floating) {
     ph.classList.remove('hidden');
     ph.classList.add('flex');
-    if (pipWin) pipWin.document.title = `Fission — ${t.title}`;
+    if (pipWin) pipWin.document.title = `Branchlet — ${t.title}`;
   } else {
     ph.classList.add('hidden');
     ph.classList.remove('flex');
@@ -631,7 +631,7 @@ titleInput.addEventListener('change', () => {
   titleInput.value = t.title;
   touch(t);
   renderTopics();
-  if (pipWin && !pipWin.closed) pipWin.document.title = `Fission — ${t.title}`;
+  if (pipWin && !pipWin.closed) pipWin.document.title = `Branchlet — ${t.title}`;
   save();
 });
 
@@ -788,7 +788,7 @@ exportMdBtn.addEventListener('click', () => {
   if (countNodes(t.tasks) === 0) { setStatus('Add some tasks first'); return; }
   const date = new Date().toISOString().slice(0, 10);
   downloadText(
-    `fission-${slugify(t.title)}-${date}.md`,
+    `branchlet-${slugify(t.title)}-${date}.md`,
     toMarkdown(t),
     'text/markdown',
     exportMdBtn.ownerDocument,
@@ -879,7 +879,7 @@ async function floatIntoPip() {
   try {
     const win = await dpi.requestWindow({ width: 440, height: 600, copyStyleSheets: true });
     pipWin = win;
-    win.document.title = `Fission — ${t.title}`;
+    win.document.title = `Branchlet — ${t.title}`;
     if (win.document.styleSheets.length === 0) mirrorStyles(win.document);
     win.document.body.className = 'm-0 flex h-dvh flex-col bg-sheet font-sans text-ink antialiased';
     // Move the SAME topic view (header + tree) into the PiP window — live DOM,

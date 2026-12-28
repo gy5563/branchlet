@@ -1,4 +1,4 @@
-// Fission data model: topics containing checklists nested to any depth.
+// Branchlet data model: topics containing checklists nested to any depth.
 // Pure helpers + storage persistence; UI lives in entrypoints/board.
 
 /** Per-task countdown. endsAt is absolute epoch ms so remaining time survives

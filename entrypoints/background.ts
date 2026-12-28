@@ -1,7 +1,7 @@
 export default defineBackground(() => {
   const BOARD_URL = browser.runtime.getURL('/board.html');
 
-  // Open (or focus) the single persistent Fission board window. The toolbar
+  // Open (or focus) the single persistent Branchlet board window. The toolbar
   // icon opens it directly (no popup): a popup would only add a click, and it
   // unloads on focus loss so it cannot host Document PiP anyway.
   async function openBoardWindow(): Promise<number | undefined> {
@@ -23,7 +23,7 @@ export default defineBackground(() => {
 
   browser.action.onClicked.addListener(() => {
     void openBoardWindow().catch((err) => {
-      console.error('[Fission] failed to open board window', err);
+      console.error('[Branchlet] failed to open board window', err);
     });
   });
 
@@ -41,7 +41,7 @@ export default defineBackground(() => {
     }
   });
 
-  // One-time cleanup of the pre-Fission notes model on extension update.
+  // One-time cleanup of the pre-Branchlet notes model on extension update.
   browser.runtime.onInstalled.addListener((details) => {
     if (details.reason === 'update') {
       void browser.storage?.local.remove(['notes', 'pipNote']);
