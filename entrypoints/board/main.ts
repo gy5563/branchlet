@@ -364,7 +364,15 @@ function relayoutFields(): void {
     autosizeField(el);
   }
 }
-window.addEventListener('resize', relayoutFields);
+/** Pick row density from the pane width; returns true when density changed. */
+function syncDensity(): boolean {
+  const w = treeScrollEl.clientWidth;
+  if (w === 0) return false; // hidden / not laid out yet — keep the last density
+  const next: Density = w < 520 ? 'compact' : 'comfortable';
+  if (next === density) return false;
+  density = next;
+  return true;
+}
 
 function focusField(id: string, caret?: number | null): void {
   const field = fieldFor(id);
@@ -573,6 +581,7 @@ function renderTopicView() {
   }
   // Render AFTER the view is visible: auto-height fields read scrollHeight,
   // which is 0 while display:none — measuring hidden would collapse every row.
+  syncDensity();
   renderTree();
 }
 
@@ -876,12 +885,12 @@ async function floatIntoPip() {
     win.document.body.append(mount);
     win.document.addEventListener('mouseenter', () => applyFade(false));
     win.document.addEventListener('mouseleave', () => applyFade(true));
-    win.addEventListener('resize', relayoutFields);
     mount.classList.remove('hidden');
     mount.classList.add('flex');
     // Recreate the React root in the PiP document so every tree node gets PiP's
     // prototypes and SortableOverlay portals into pipWin.document.body.
     remountTreeRoot();
+    syncDensity();
     renderTree();
     document.getElementById('empty')!.classList.add('hidden');
     document.getElementById('empty')!.classList.remove('flex');
@@ -940,6 +949,13 @@ void (async () => {
     save();
     focusField(freshId);
   }
+  // One observer covers both windows: #tree-scroll is the same element before
+  // and after it moves into PiP. Density only flips when crossing 520px; field
+  // heights re-measure on every size change.
+  new ResizeObserver(() => {
+    if (syncDensity()) renderTree();
+    relayoutFields();
+  }).observe(treeScrollEl);
   // One shared 1s tick: refreshes chip text/state in place — never renderTree()
   // or save(), so label identity and focus survive while typing (also in PiP,
   // where this board-window interval keeps running on the moved DOM).
