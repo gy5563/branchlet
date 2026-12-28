@@ -23,6 +23,7 @@ import {
   outdentTask,
   removeTask,
   reorderTask,
+  moveTask,
   toMarkdown,
   slugify,
 } from '../utils/tree.ts';
@@ -229,4 +230,62 @@ test('isIndentCapped flags only rows past the visual cap', () => {
   assert.equal(isIndentCapped(7), true);
   assert.equal(isIndentCapped(4, 'compact'), false); // depth 4 = 3 tiers, at the cap
   assert.equal(isIndentCapped(5, 'compact'), true);
+});
+
+test('moveTask: reorders siblings via before/after (same-list index shifts are safe)', () => {
+  const topic = newTopic('move');
+  const a = addTask(topic, null, 'A');
+  const b = addTask(topic, null, 'B');
+  const c = addTask(topic, null, 'C');
+  assert.equal(moveTask(topic, c.id, a.id, 'before'), true);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['C', 'A', 'B']);
+  assert.equal(moveTask(topic, a.id, b.id, 'after'), true);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['C', 'B', 'A']);
+  // already directly after B — no-op
+  assert.equal(moveTask(topic, a.id, b.id, 'after'), false);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['C', 'B', 'A']);
+});
+
+test('moveTask: nests into another parent as last child and expands a collapsed target', () => {
+  const topic = newTopic('nest');
+  const p1 = addTask(topic, null, 'P1');
+  const p2 = addTask(topic, null, 'P2');
+  const c1 = addTask(topic, p1.id, 'C1');
+  p2.collapsed = true;
+  assert.equal(moveTask(topic, c1.id, p2.id, 'inside'), true);
+  assert.deepEqual(p1.children, []);
+  assert.deepEqual(p2.children.map((n) => n.text), ['C1']);
+  assert.equal(p2.collapsed, false);
+  // already the last child of P2 — no-op
+  assert.equal(moveTask(topic, c1.id, p2.id, 'inside'), false);
+  assert.deepEqual(p2.children.map((n) => n.text), ['C1']);
+});
+
+test('moveTask: lifts a subtask to root and carries its subtree', () => {
+  const topic = newTopic('lift');
+  const a = addTask(topic, null, 'A');
+  const b = addTask(topic, null, 'B');
+  const a1 = addTask(topic, a.id, 'A1');
+  const a1x = addTask(topic, a1.id, 'A1x');
+  assert.equal(moveTask(topic, a1.id, b.id, 'after'), true);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['A', 'B', 'A1']);
+  assert.equal(locate(topic.tasks, a1x.id).parent.id, a1.id);
+  assert.deepEqual(a.children, []);
+  assert.equal(moveTask(topic, b.id, a.id, 'before'), true);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['B', 'A', 'A1']);
+});
+
+test('moveTask: rejects self, own descendants and unknown ids', () => {
+  const topic = newTopic('guard');
+  const a = addTask(topic, null, 'A');
+  const a1 = addTask(topic, a.id, 'A1');
+  const b = addTask(topic, null, 'B');
+  assert.equal(moveTask(topic, a.id, a.id, 'inside'), false);
+  assert.equal(moveTask(topic, a.id, a1.id, 'inside'), false);
+  assert.equal(moveTask(topic, a.id, a1.id, 'before'), false);
+  assert.equal(moveTask(topic, a.id, a1.id, 'after'), false);
+  assert.equal(moveTask(topic, 'ghost', b.id, 'inside'), false);
+  assert.equal(moveTask(topic, a.id, 'ghost', 'inside'), false);
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['A', 'B']);
+  assert.deepEqual(a.children.map((n) => n.text), ['A1']);
 });

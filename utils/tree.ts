@@ -308,6 +308,62 @@ export function reorderTask(topic: Topic, activeId: string, overId: string): boo
   touch(topic);
   return true;
 }
+/** Where a dragged task lands relative to the row it is dropped on. */
+export type DropZone = 'before' | 'after' | 'inside';
+
+/** True when `id` is `root` itself or anywhere in its subtree. */
+function containsId(root: TaskNode, id: string): boolean {
+  const stack: TaskNode[] = [root];
+  while (stack.length) {
+    const n = stack.pop()!;
+    if (n.id === id) return true;
+    for (const c of n.children) stack.push(c);
+  }
+  return false;
+}
+
+/**
+ * Drag-and-drop move: detach `activeId` (with its subtree) and re-insert it
+ * relative to `targetId` — before/after it at its own level, or inside it as
+ * the new last child. Returns true only when the task actually changed parent
+ * or position. Dropping a task on itself or into its own subtree is rejected.
+ */
+export function moveTask(
+  topic: Topic,
+  activeId: string,
+  targetId: string,
+  zone: DropZone,
+): boolean {
+  if (activeId === targetId) return false;
+  const from = locate(topic.tasks, activeId);
+  const to = locate(topic.tasks, targetId);
+  if (!from || !to) return false;
+  if (containsId(from.node, targetId)) return false;
+
+  const oldParentId = from.parent?.id ?? null;
+  const oldIndex = from.index;
+  from.list.splice(from.index, 1);
+
+  if (zone === 'inside') {
+    to.node.collapsed = false;
+    to.node.children.push(from.node);
+  } else {
+    const at = locate(topic.tasks, targetId);
+    if (!at) {
+      from.list.splice(oldIndex, 0, from.node);
+      return false;
+    }
+    at.list.splice(zone === 'before' ? at.index : at.index + 1, 0, from.node);
+  }
+
+  const after = locate(topic.tasks, activeId);
+  if (after && (after.parent?.id ?? null) === oldParentId && after.index === oldIndex) {
+    return false;
+  }
+  touch(topic);
+  return true;
+}
+
 export function toMarkdown(topic: Topic): string {
   const p = topicProgress(topic);
   const lines: string[] = [
