@@ -12,7 +12,8 @@
     </linearGradient>
   </defs>
   <title>Fission Logo</title>
-  <g id="Layer_1" data-name="Layer 1">
+  <!-- Full-bleed: scale 464→510 and shift 24→1 so the badge (incl. its 2px stroke) touches the 512 canvas edges. -->
+  <g id="Layer_1" data-name="Layer 1" transform="translate(-25.37931 -25.37931) scale(1.0991379)">
     <path id="Badge" d="M132 24 L380 24 C439.647 24 488 72.353 488 132 L488 380 C488 439.647 439.647 488 380 488 L132 488 C72.353 488 24 439.647 24 380 L24 132 C24 72.353 72.353 24 132 24 Z" fill="url(#linear-gradient-1)" stroke="#3f3f46" stroke-width="2" stroke-miterlimit="10"/>
     <path id="Branch_Top" data-name="Branch Top" d="M142 256 C254 256 158 142 270 142" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10"/>
     <path id="Branch_Bottom" data-name="Branch Bottom" d="M142 256 C254 256 158 370 270 370" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-miterlimit="10"/>
