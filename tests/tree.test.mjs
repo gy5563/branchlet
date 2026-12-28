@@ -7,6 +7,8 @@ import {
   newTopic,
   newNode,
   locate,
+  indentPx,
+  isIndentCapped,
   subtreeHeight,
   countNodes,
   progress,
@@ -209,4 +211,22 @@ test('toMarkdown + slugify', () => {
   assert.ok(md.includes('2/2 done'));
   assert.equal(slugify('我的清单'), 'topic'); // non-Latin falls back
   assert.equal(slugify('Hello, World!'), 'hello-world');
+});
+
+test('indentPx caps visual indentation so deep rows keep their width', () => {
+  assert.equal(indentPx(1), 4);
+  assert.equal(indentPx(2), 22); // 4 + 18
+  assert.equal(indentPx(6), 94); // 4 + 5 * 18 — cap reached
+  assert.equal(indentPx(7), 94); // no further growth
+  assert.equal(indentPx(25), 94);
+  assert.equal(indentPx(1, 'compact'), 4);
+  assert.equal(indentPx(4, 'compact'), 40); // 4 + 3 * 12
+  assert.equal(indentPx(9, 'compact'), 40);
+});
+
+test('isIndentCapped flags only rows past the visual cap', () => {
+  assert.equal(isIndentCapped(6), false);
+  assert.equal(isIndentCapped(7), true);
+  assert.equal(isIndentCapped(4, 'compact'), false); // depth 4 = 3 tiers, at the cap
+  assert.equal(isIndentCapped(5, 'compact'), true);
 });

@@ -151,6 +151,26 @@ export function subtreeHeight(node: TaskNode): number {
 export function countNodes(nodes: TaskNode[]): number {
   return nodes.reduce((sum, n) => sum + 1 + countNodes(n.children), 0);
 }
+
+// --- Layout: capped visual indentation -------------------------------------------
+// Deep chains would otherwise push the text column out of the row (worst in the
+// 440px PiP window). Visual indent stops after `cap` tiers; deeper rows stay at
+// the cap and get an "L{n}" depth chip instead of moving further right.
+export type Density = 'comfortable' | 'compact';
+export const INDENT_LAYOUT: Record<Density, { step: number; cap: number }> = {
+  comfortable: { step: 18, cap: 5 },
+  compact: { step: 12, cap: 3 },
+};
+/** Left padding in px for a 1-based depth; capped at `cap` tiers. */
+export function indentPx(depth: number, density: Density = 'comfortable'): number {
+  const { step, cap } = INDENT_LAYOUT[density];
+  return 4 + Math.min(Math.max(depth - 1, 0), cap) * step;
+}
+/** True when a row's indentation is capped (it should show the L{depth} chip). */
+export function isIndentCapped(depth: number, density: Density = 'comfortable'): boolean {
+  return depth - 1 > INDENT_LAYOUT[density].cap;
+}
+
 export interface Progress {
   done: number;
   total: number;
