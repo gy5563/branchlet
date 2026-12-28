@@ -152,15 +152,14 @@ export function countNodes(nodes: TaskNode[]): number {
   return nodes.reduce((sum, n) => sum + 1 + countNodes(n.children), 0);
 }
 
-// --- Layout: capped visual indentation -------------------------------------------
-// Deep chains would otherwise push the text column out of the row (worst in the
-// 440px PiP window). One scale for every window: 16px per tier, stopping after
-// 4 tiers (68px) — deeper rows stay at the cap and show their "L{n}" chip.
-export const INDENT_STEP = 16;
-export const INDENT_CAP = 4;
-/** Left padding in px for a 1-based depth; capped at INDENT_CAP tiers. */
-export function indentPx(depth: number): number {
-  return 4 + Math.min(Math.max(depth - 1, 0), INDENT_CAP) * INDENT_STEP;
+// --- Layout: flat rows -----------------------------------------------------------
+// No indentation tiers at all: every row starts at the same left edge, and the
+// "L{n}" chip on every subtask carries the hierarchy (deep indentation used to
+// squeeze the text column, worst in the 440px PiP window).
+export const ROW_PAD_LEFT = 4;
+/** Left padding in px — identical for every depth (rows are flat). */
+export function indentPx(_depth: number): number {
+  return ROW_PAD_LEFT;
 }
 
 export interface Progress {

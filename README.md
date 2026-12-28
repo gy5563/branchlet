@@ -36,7 +36,7 @@ Type a task, press Enter for the next one, Tab to nest it. When it's time to wor
 
 ## How it works
 
-- **Type, Enter, Tab** — every task is a live field. Click the text and type; `Enter` adds the next task at the same level, `Tab` nests it under the task above (as deep as you need — every subtask carries its level chip (`L2`, `L3`, …) and visual indent stops after 4 tiers (16px each), so the text column never collapses in any window), `Shift + Tab` pulls it back out, `Backspace` on an empty row removes it. No popups, no edit mode.
+- **Type, Enter, Tab** — every task is a live field. Click the text and type; `Enter` adds the next task at the same level, `Tab` nests it under the task above (as deep as you need — rows are flat, no indentation; every subtask carries its level chip (`L2`, `L3`, …) instead, so the text column never collapses in any window), `Shift + Tab` pulls it back out, `Backspace` on an empty row removes it. No popups, no edit mode.
 - **Down-only check-off** — checking a parent clears its whole subtree; a child never flips its parent. Parent rows are square and show how many subtasks are done (`3/5`); leaf rows are round.
 - **Floating Document PiP** — click **⧉ Float** to move the live list into an always-on-top window with full editing and an active-row highlight. The board steps out of the way while the list floats and comes back when you close the PiP window.
 - **Drag to move anywhere** — every row has a grip handle. Drop **on a task** to nest it as that task's last subtask (collapsed targets expand), or on a row's **top/bottom edge** to insert before/after it at that level; the subtree comes along. Dropping a task on itself or its own subtree is ignored.
