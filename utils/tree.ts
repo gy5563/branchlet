@@ -166,10 +166,6 @@ export function indentPx(depth: number, density: Density = 'comfortable'): numbe
   const { step, cap } = INDENT_LAYOUT[density];
   return 4 + Math.min(Math.max(depth - 1, 0), cap) * step;
 }
-/** True when a row's indentation is capped (it should show the L{depth} chip). */
-export function isIndentCapped(depth: number, density: Density = 'comfortable'): boolean {
-  return depth - 1 > INDENT_LAYOUT[density].cap;
-}
 
 export interface Progress {
   done: number;

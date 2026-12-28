@@ -21,7 +21,6 @@ import {
   locate,
   progress,
   indentPx,
-  isIndentCapped,
 } from '../../utils/tree';
 
 export type TaskField = HTMLTextAreaElement;
@@ -187,7 +186,7 @@ function TaskRow({
   const state = checkState(node);
   const prog = progress(node);
   const timerDone = !!node.timer && node.timer.endsAt <= Date.now();
-  const capped = isIndentCapped(depth, density);
+  const showLevel = depth > 1; // every subtask shows its level chip (L2, L3, …)
 
   // Uncontrolled field: React must not reset the DOM value back to the last
   // rendered prop after each keystroke (no re-render happens while typing —
@@ -244,7 +243,7 @@ function TaskRow({
         <span className="mt-0.5 h-6 w-6 shrink-0" />
       )}
 
-      {capped && (
+      {showLevel && (
         <span
           data-depth-chip={node.id}
           data-no-drag
@@ -396,7 +395,7 @@ function DragOverlayRow({
       ) : (
         <span className="h-6 w-6 shrink-0" />
       )}
-      {isIndentCapped(depth, density) && (
+      {depth > 1 && (
         <span className="shrink-0 rounded bg-neutral-100 px-1 text-[10px] leading-4 tabular-nums text-neutral-400">
           L{depth}
         </span>

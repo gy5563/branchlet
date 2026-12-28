@@ -8,7 +8,6 @@ import {
   newNode,
   locate,
   indentPx,
-  isIndentCapped,
   subtreeHeight,
   countNodes,
   progress,
@@ -223,13 +222,6 @@ test('indentPx caps visual indentation so deep rows keep their width', () => {
   assert.equal(indentPx(1, 'compact'), 4);
   assert.equal(indentPx(4, 'compact'), 40); // 4 + 3 * 12
   assert.equal(indentPx(9, 'compact'), 40);
-});
-
-test('isIndentCapped flags only rows past the visual cap', () => {
-  assert.equal(isIndentCapped(6), false);
-  assert.equal(isIndentCapped(7), true);
-  assert.equal(isIndentCapped(4, 'compact'), false); // depth 4 = 3 tiers, at the cap
-  assert.equal(isIndentCapped(5, 'compact'), true);
 });
 
 test('moveTask: reorders siblings via before/after (same-list index shifts are safe)', () => {
