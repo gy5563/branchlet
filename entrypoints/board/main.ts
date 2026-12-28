@@ -885,6 +885,13 @@ async function floatIntoPip() {
     win.document.body.append(mount);
     win.document.addEventListener('mouseenter', () => applyFade(false));
     win.document.addEventListener('mouseleave', () => applyFade(true));
+    // Resizing the PiP window: Chromium does not reliably deliver a ResizeObserver
+    // created in the opener realm for an element that moved into the PiP document,
+    // so listen on the PiP window itself as well (board window uses the observer).
+    win.addEventListener('resize', () => {
+      if (syncDensity()) renderTree();
+      relayoutFields();
+    });
     mount.classList.remove('hidden');
     mount.classList.add('flex');
     // Recreate the React root in the PiP document so every tree node gets PiP's
