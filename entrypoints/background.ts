@@ -1,9 +1,9 @@
 export default defineBackground(() => {
   const BOARD_URL = browser.runtime.getURL('/board.html');
 
-  // Open (or focus) the single persistent Fission board window. The action
-  // popup can't host Document PiP itself — it unloads on focus loss — so the
-  // board window is the PiP host.
+  // Open (or focus) the single persistent Fission board window. The toolbar
+  // icon opens it directly (no popup): a popup would only add a click, and it
+  // unloads on focus loss so it cannot host Document PiP anyway.
   async function openBoardWindow(): Promise<number | undefined> {
     const wins = await browser.windows.getAll({ populate: true });
     for (const w of wins) {
@@ -20,6 +20,12 @@ export default defineBackground(() => {
     });
     return w?.id;
   }
+
+  browser.action.onClicked.addListener(() => {
+    void openBoardWindow().catch((err) => {
+      console.error('[Fission] failed to open board window', err);
+    });
+  });
 
   browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     // Defense-in-depth: only this extension's own pages may drive the worker.

@@ -90,9 +90,11 @@ export default defineConfig({
   manifest: {
     name: 'Fission',
     description:
-      'Nested to-do lists that float on top — break tasks down 10 levels, check them off, export the tree as PDF or Markdown.',
+      'Break big tasks into small steps that float on top — nested to-do lists in a Picture-in-Picture window.',
     minimum_chrome_version: '116',
     permissions: ['storage'],
+    // No popup: clicking the toolbar icon opens the board window directly.
+    action: {},
   },
   // Persistent dev profile: web-ext otherwise runs Chrome in a throwaway temp
   // profile, wiping chrome.storage.local (topics, progress) on every dev restart.

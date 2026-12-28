@@ -10,26 +10,18 @@ button:not(:disabled):not([data-slot='sortable-item-handle']) {
   cursor: pointer;
 }
 
-/* Active task row: a persistent "you are here" marker — soft tint + green border.
-   Every row carries a 1px transparent border (below), so activation changes
-   border COLOR only and never shifts layout. */
-#tree [data-id].row-active {
-  background-color: rgb(187 247 208 / 0.5);
-  border-color: #16a34a;
-}
-
-/* All rows: 1px transparent border reserves the active row's border geometry,
-   and the opacity transition smooths fade-on-leave. */
+/* Rows reserve a 1px transparent border so the active row's border never shifts
+   layout, and keep an opacity transition for fade-on-leave. */
 #tree [data-id] {
   border: 1px solid transparent;
   transition: opacity 120ms ease;
 }
 
-/* Empty task labels show a muted placeholder (new tasks open the ✎ editor
-   immediately, so this is mostly seen after cancelling a fresh empty task). */
-#tree [data-label]:empty::before {
-  content: attr(data-placeholder);
-  color: var(--color-neutral-400);
+/* Active task row: a persistent "you are here" marker — soft tint + dark green border.
+   The tree uses no other color, so the row you are on is the one accent. */
+#tree [data-id].row-active {
+  background-color: rgb(187 247 208 / 0.45);
+  border-color: #15803d;
 }
 
 /* Finished countdown: amber chip + soft row tint, kept until the timer is cancelled. */
@@ -38,18 +30,14 @@ button:not(:disabled):not([data-slot='sortable-item-handle']) {
   background-color: rgb(254 243 199);
   color: rgb(146 64 14);
 }
-/* Timed-up row: darker orange border wins over the active row's green (same
-   specificity, later in the file), so a finished countdown reads as urgent
-   even while the row stays focused. */
+/* Timed-up row: the one place color is allowed to shout. */
 #tree [data-id].row-timer-done {
-  border-color: #ea580c;
-  background-color: rgb(254 243 199 / 0.5);
+  background-color: rgb(254 243 199 / 0.6);
 }
 
-/* Fade-on-leave (PiP): dim everything except the active task row and the open
-   ✎ editor. Per-element opacity — an ancestor fade would multiply into the
-   exempt row. */
-#topic-view.fade-idle > :not(#tree-scroll):not(#edit-pop),
+/* Fade-on-leave (PiP): dim everything except the active task row. Per-element
+   opacity — an ancestor fade would multiply into the exempt row. */
+#topic-view.fade-idle > :not(#tree-scroll),
 #topic-view.fade-idle #add-root,
 #topic-view.fade-idle .row:not(.row-active) {
   opacity: 0.4;

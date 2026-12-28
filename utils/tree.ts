@@ -1,4 +1,4 @@
-// Fission data model: topics containing checklists nested up to MAX_DEPTH tiers.
+// Fission data model: topics containing checklists nested to any depth.
 // Pure helpers + storage persistence; UI lives in entrypoints/board.
 
 /** Per-task countdown. endsAt is absolute epoch ms so remaining time survives
@@ -26,7 +26,6 @@ export interface Topic {
   tasks: TaskNode[];
 }
 
-export const MAX_DEPTH = 10;
 const KEY = 'topics';
 
 function area() {
@@ -35,9 +34,9 @@ function area() {
 
 // Storage is private to this extension, but treat it as untrusted anyway:
 // corruption, manual devtools edits, or a future migration bug must not crash
-// the board. Coerce types, regenerate bad/duplicate ids, and clamp nesting to
-// MAX_DEPTH. Iterative walk so a depth bomb in stored JSON can't overflow the
-// stack (the recursive helpers below assume sanitized input).
+// the board. Coerce types and regenerate bad/duplicate ids. Iterative walk so a
+// deep chain in stored JSON can't overflow the stack (the recursive helpers
+// below assume sanitized input).
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 export function sanitizeTopics(v: unknown): Topic[] {
   if (!Array.isArray(v)) return [];
@@ -53,12 +52,10 @@ export function sanitizeTopics(v: unknown): Topic[] {
     if (!raw || typeof raw !== 'object') continue;
     const r = raw as Record<string, unknown>;
     const tasks: TaskNode[] = [];
-    const stack: Array<{ src: unknown; dest: TaskNode[]; depth: number }> = [
-      { src: r.tasks, dest: tasks, depth: 1 },
-    ];
+    const stack: Array<{ src: unknown; dest: TaskNode[] }> = [{ src: r.tasks, dest: tasks }];
     while (stack.length) {
-      const { src, dest, depth } = stack.pop()!;
-      if (!Array.isArray(src) || depth > MAX_DEPTH) continue;
+      const { src, dest } = stack.pop()!;
+      if (!Array.isArray(src)) continue;
       for (const item of src) {
         if (!item || typeof item !== 'object') continue;
         const n = item as Record<string, unknown>;
@@ -81,8 +78,8 @@ export function sanitizeTopics(v: unknown): Topic[] {
           }
         }
         dest.push(node);
-        if (Array.isArray(n.children) && n.children.length && depth < MAX_DEPTH) {
-          stack.push({ src: n.children, dest: node.children, depth: depth + 1 });
+        if (Array.isArray(n.children) && n.children.length) {
+          stack.push({ src: n.children, dest: node.children });
         }
       }
     }
@@ -210,7 +207,7 @@ export function touch(topic: Topic): void {
   topic.updatedAt = Date.now();
 }
 
-/** Add a task under parentId (null = root level). Returns null if depth cap hit. */
+/** Add a task under parentId (null = root level). Returns null if the parent is missing. */
 export function addTask(topic: Topic, parentId: string | null, text = ''): TaskNode | null {
   const node = newNode(text);
   if (parentId === null) {
@@ -219,19 +216,28 @@ export function addTask(topic: Topic, parentId: string | null, text = ''): TaskN
     return node;
   }
   const loc = locate(topic.tasks, parentId);
-  if (!loc || loc.depth >= MAX_DEPTH) return null;
+  if (!loc) return null;
   loc.node.children.push(node);
   touch(topic);
   return node;
 }
 
-export type IndentBlock = 'depth' | 'height' | 'sibling' | null;
-/** Why a node can't indent (null = it can). Mirrors the guards in canIndent. */
+/** Add a new task right after `id` among its same-level siblings (the
+ *  outliner's Enter key). Returns null if `id` is missing. */
+export function addSiblingAfter(topic: Topic, id: string, text = ''): TaskNode | null {
+  const loc = locate(topic.tasks, id);
+  if (!loc) return null;
+  const node = newNode(text);
+  loc.list.splice(loc.index + 1, 0, node);
+  touch(topic);
+  return node;
+}
+
+export type IndentBlock = 'sibling' | null;
+/** Why a node can't indent (null = it can): only the first sibling can't nest. */
 export function indentBlockReason(topic: Topic, id: string): IndentBlock {
   const loc = locate(topic.tasks, id);
   if (!loc) return null;
-  if (loc.depth >= MAX_DEPTH) return 'depth';
-  if (loc.depth + subtreeHeight(loc.node) > MAX_DEPTH) return 'height';
   if (loc.index === 0) return 'sibling';
   return null;
 }

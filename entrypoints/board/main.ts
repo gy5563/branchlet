@@ -5,13 +5,13 @@ import { createRoot } from 'react-dom/client';
 import {
   type Topic,
   type TaskNode,
-  MAX_DEPTH,
   loadTopics,
   sanitizeTopics,
   saveTopics,
   newTopic,
   locate,
   addTask,
+  addSiblingAfter,
   removeTask,
   reorderTask,
   indentBlockReason,
@@ -26,7 +26,7 @@ import {
   slugify,
 } from '../../utils/tree';
 import { downloadText } from '../../utils/download';
-import { TaskTree, type TaskLabel } from './TaskTree';
+import { TaskTree, type TaskField, autosizeField } from './TaskTree';
 
 // Minimal typing — TS's DOM lib may not ship DocumentPictureInPicture yet.
 interface DocPip {
@@ -76,18 +76,12 @@ function canonicalJson(v: unknown): string {
 let pipWin: Window | null = null;
 let restoreDock: (() => void) | null = null;
 
-// UI-only state: which rows the user pinned open (full text). Survives re-renders.
-const expandedIds = new Set<string>();
 // UI-only: the task row the user is currently working in (a persistent "you are here" marker).
 let focusedTaskId: string | null = null;
-// UI-only: the task whose text the ✎ popover is editing (null = closed), the
-// text it opened with (Esc restores it), and the window whose resize re-anchors
-// the popover (opener or PiP — the mount moves between them).
-let editTargetId: string | null = null;
-let editOriginalText = '';
-let editResizeWin: Window | null = null;
-let fadeOn = true;
+let fadeOn = false;
 let treeRev = 0;
+// Board window id while the list is floated, so docking can bring it back.
+let boardWindowId: number | null = null;
 
 // Static markup only — all user text goes through .value / textContent.
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
@@ -98,7 +92,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <span id="saved" class="text-xs text-neutral-400"></span>
       </div>
       <div class="px-2 pb-2">
-        <button id="new-topic" class="w-full rounded-md bg-neutral-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-neutral-700 shadow-sm">
+        <button id="new-topic" class="w-full rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-800">
           + New topic
         </button>
       </div>
@@ -112,13 +106,21 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         <header class="relative flex items-center gap-2 border-b border-neutral-200 px-3 py-2">
           <input id="topic-title" title="Rename topic"
             class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-neutral-200 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200" />
-          <span id="topic-progress" class="shrink-0 text-xs text-neutral-500"></span>
-          <button id="export-pdf" title="Export the visual tree (with checked states) as PDF"
-            class="shrink-0 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">↓ PDF</button>
-          <button id="export-md" title="Export as a Markdown checklist"
-            class="shrink-0 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">↓ MD</button>
-          <button id="timer" title="Set a countdown timer for the current task"
-            class="shrink-0 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">⏱ Timer</button>
+          <span id="topic-progress" class="shrink-0 text-xs text-neutral-400"></span>
+          <button id="more" title="Timer, export, fade" aria-haspopup="true" aria-expanded="false"
+            class="shrink-0 rounded-md px-2 py-1 text-sm leading-none text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800">⋯</button>
+          <button id="float" class="shrink-0 rounded-md bg-neutral-700 px-3 py-1 text-xs font-medium text-white hover:bg-neutral-800 shadow-sm">⧉ Float</button>
+          <div id="more-pop" class="absolute right-3 top-full z-10 mt-1 hidden w-48 rounded-lg border border-neutral-200 bg-white p-1 text-xs shadow-md">
+            <button id="timer" title="Set a countdown timer for the current task"
+              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100">Timer for current task<span class="text-[10px] text-neutral-400">⏱</span></button>
+            <button id="export-pdf" title="Export the visual tree (with checked states) as PDF"
+              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100"><span id="export-pdf-label">Export PDF</span><span class="text-[10px] text-neutral-400">↓</span></button>
+            <button id="export-md" title="Export as a Markdown checklist"
+              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100">Export Markdown<span class="text-[10px] text-neutral-400">↓</span></button>
+            <div class="my-1 border-t border-neutral-100"></div>
+            <button id="fade" title="Fade the floating window when the pointer leaves — the current task stays visible" aria-pressed="false"
+              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100"><span>Fade when idle</span><span id="fade-check" class="text-neutral-500"></span></button>
+          </div>
           <div id="timer-pop"
             class="absolute right-0 top-full z-10 mt-1 hidden w-56 rounded-lg border border-neutral-200 bg-white p-2 shadow-md">
             <div class="flex gap-1">
@@ -135,31 +137,18 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
             </div>
             <button id="timer-cancel" class="mt-2 hidden w-full rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-red-500 hover:bg-neutral-100">Cancel timer</button>
           </div>
-          <button id="fade" title="Fade the floating window when the pointer leaves — the current task stays visible" aria-pressed="false"
-            class="shrink-0 rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">◑ Fade</button>
-          <button id="float" class="shrink-0 rounded-md bg-neutral-600 px-3 py-1 text-xs font-medium text-white hover:bg-neutral-700 shadow-sm">⧉ Float</button>
         </header>
         <div id="tree-scroll" class="min-h-0 flex-1 overflow-auto p-3">
           <div id="tree"></div>
           <button id="add-root"
-            class="mt-1 rounded-md border border-dashed border-neutral-200 px-3 py-1.5 text-xs text-neutral-500 hover:border-neutral-400 hover:text-neutral-700">
-            + Add task
+            class="mt-1 w-full rounded-md px-1 py-1 text-left text-sm text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700">
+            ＋ Add a task
           </button>
-        </div>
-        <div id="edit-pop"
-          class="fixed z-20 hidden w-80 rounded-lg border border-neutral-200 bg-white p-2 shadow-md">
-          <textarea id="edit-text" rows="3" placeholder="Task text…"
-            class="block w-full resize-none overflow-y-auto rounded-md border border-neutral-200 px-2 py-1 text-sm leading-5 outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200"></textarea>
-          <div class="mt-1.5 flex items-center justify-between gap-2">
-            <span class="text-[10px] text-neutral-400">↵ done · ⇧↵ newline · tab re-nest · esc cancel</span>
-            <button id="edit-done"
-              class="shrink-0 rounded bg-neutral-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-neutral-700 shadow-sm">Done</button>
-          </div>
         </div>
         <p id="status" class="px-3 pb-2 text-xs text-neutral-500"></p>
       </div>
       <div id="pip-placeholder" class="hidden flex-1 items-center justify-center p-6 text-center text-sm text-neutral-400">
-        Floating in Picture-in-Picture — close that window to dock it back here.
+        Floating on top — close that window to bring the list back here.
       </div>
     </main>
   </div>
@@ -194,9 +183,9 @@ const timerCustom = document.getElementById('timer-custom') as HTMLInputElement;
 const timerStartBtn = document.getElementById('timer-start') as HTMLButtonElement;
 const timerCancelBtn = document.getElementById('timer-cancel') as HTMLButtonElement;
 const treeScrollEl = document.getElementById('tree-scroll')!;
-const editPop = document.getElementById('edit-pop')!;
-const editText = document.getElementById('edit-text') as HTMLTextAreaElement;
-const editDoneBtn = document.getElementById('edit-done') as HTMLButtonElement;
+const moreBtn = document.getElementById('more') as HTMLButtonElement;
+const morePop = document.getElementById('more-pop')!;
+const exportPdfLabel = document.getElementById('export-pdf-label')!;
 
 function active(): Topic | undefined {
   return topics.find((t) => t.id === activeId);
@@ -255,11 +244,8 @@ function markActiveRow(id: string | null) {
 }
 
 function updateFadeBtn() {
-  fadeBtn.className =
-    'shrink-0 rounded-md border px-2 py-1 text-[10px] ' +
-    (fadeOn
-      ? 'border-neutral-600 bg-neutral-600 text-white shadow-sm'
-      : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800');
+  const check = document.getElementById('fade-check');
+  if (check) check.textContent = fadeOn ? '✓' : '';
   fadeBtn.setAttribute('aria-pressed', String(fadeOn));
 }
 
@@ -288,12 +274,7 @@ function renderTopics() {
     const title = document.createElement('p');
     title.className = 'truncate text-xs font-medium';
     title.textContent = t.title;
-    const meta = document.createElement('p');
-    meta.className = 'truncate text-[10px] text-neutral-400';
-    meta.dataset.topicMeta = t.id;
-    const p = topicProgress(t);
-    meta.textContent = p.total ? `${p.done}/${p.total} done` : 'empty';
-    body.append(title, meta);
+    body.append(title);
 
     const rename = document.createElement('button');
     rename.className =
@@ -351,55 +332,100 @@ function renderTopics() {
 
 // --- Tree ----------------------------------------------------------------------
 const badgeClass = (p: { done: number; total: number }) =>
-  'shrink-0 text-[10px] tabular-nums ' +
-  (p.total === 0
-    ? 'text-neutral-400'
-    : p.done === p.total
-      ? 'text-green-600'
-      : p.done > 0
-        ? 'text-amber-600'
-        : 'text-neutral-400');
+  'shrink-0 text-[10px] tabular-nums ' + (p.total === 0 ? 'text-neutral-300' : 'text-neutral-400');
 
 function updateBadges() {
   const t = active();
   if (!t) return;
   const tp = topicProgress(t);
-  progressEl.textContent = tp.total ? `${tp.done}/${tp.total} done` : 'no tasks yet';
+  progressEl.textContent = tp.total ? `${tp.done}/${tp.total} done` : '';
   for (const el of treeEl.querySelectorAll<HTMLElement>('[data-badge]')) {
     const loc = locate(t.tasks, el.dataset.badge!);
     if (!loc) continue;
     const p = progress(loc.node);
     el.textContent = p.total ? `${p.done}/${p.total}` : '';
-    el.className = badgeClass(p);
-  }
-  for (const el of topicsEl.querySelectorAll<HTMLElement>('[data-topic-meta]')) {
-    const topic = topics.find((x) => x.id === el.dataset.topicMeta);
-    if (!topic) continue;
-    const p = topicProgress(topic);
-    el.textContent = p.total ? `${p.done}/${p.total} done` : 'empty';
+    el.className = 'mt-1 ' + badgeClass(p);
   }
 }
 
-// Tree mutations shared by the row buttons and the ✎ editor popover.
+// Inline fields: every task row is a live textarea. Enter adds the next sibling,
+// Tab nests, Shift+Tab pulls out, Backspace on an empty row removes it.
+function fieldFor(id: string): TaskField | null {
+  return treeEl.querySelector<TaskField>(`[data-id="${CSS.escape(id)}"] [data-label]`);
+}
+
+/** Re-measure every visible task field (window / PiP resize changed wrapping). */
+function relayoutFields(): void {
+  if (topicViewEl.classList.contains('hidden')) return;
+  for (const el of treeEl.querySelectorAll<HTMLTextAreaElement>('[data-label]')) {
+    autosizeField(el);
+  }
+}
+window.addEventListener('resize', relayoutFields);
+
+function focusField(id: string, caret?: number | null): void {
+  const field = fieldFor(id);
+  if (!field) return;
+  field.focus();
+  const pos = Math.max(0, Math.min(caret ?? field.value.length, field.value.length));
+  try {
+    field.setSelectionRange(pos, pos);
+  } catch {
+    /* not focusable right now */
+  }
+}
+
 function doIndent(id: string) {
   const t = active();
   if (!t) return;
+  const caret = fieldFor(id)?.selectionStart ?? null;
   if (indentTask(t, id)) {
-    renderTree(id);
+    renderTree(id, caret);
     save();
     return;
   }
-  const reason = indentBlockReason(t, id);
-  if (reason === 'sibling') setStatus('Needs a sibling above to nest under.');
-  else if (reason === 'height') setStatus(`Too deep — this would exceed ${MAX_DEPTH} levels.`);
-  else setStatus(`Max ${MAX_DEPTH} levels — can’t indent further.`);
+  if (indentBlockReason(t, id) === 'sibling') setStatus('Needs a sibling above to nest under.');
 }
 
 function doOutdent(id: string) {
   const t = active();
   if (!t) return;
+  const caret = fieldFor(id)?.selectionStart ?? null;
   if (outdentTask(t, id)) {
-    renderTree(id);
+    renderTree(id, caret);
+    save();
+  }
+}
+
+function addSubtask(parentId: string) {
+  const t = active();
+  if (!t) return;
+  const loc = locate(t.tasks, parentId);
+  if (!loc) return;
+  loc.node.collapsed = false;
+  const node = addTask(t, parentId);
+  if (node) {
+    renderTree(node.id);
+    save();
+  }
+}
+
+function addSibling(id: string) {
+  const t = active();
+  if (!t) return;
+  const node = addSiblingAfter(t, id);
+  if (node) {
+    renderTree(node.id);
+    save();
+  }
+}
+
+function addRoot() {
+  const t = active();
+  if (!t) return;
+  const node = addTask(t, null);
+  if (node) {
+    renderTree(node.id);
     save();
   }
 }
@@ -419,20 +445,39 @@ function deleteTask(n: TaskNode, force = false) {
   save();
 }
 
-function renderTree(focusId?: string | null) {
+/** Backspace on an empty field: remove it silently (confirm if it has children),
+ *  keeping one blank row so there is always somewhere to type. */
+function deleteEmpty(id: string) {
+  const t = active();
+  if (!t) return;
+  const loc = locate(t.tasks, id);
+  if (!loc || loc.node.text !== '') return;
+  if (loc.node.children.length) {
+    deleteTask(loc.node);
+    return;
+  }
+  if (countNodes(t.tasks) <= 1) {
+    renderTree(id);
+    return;
+  }
+  const prev = loc.list[loc.index - 1]?.id ?? loc.parent?.id ?? loc.list[loc.index + 1]?.id ?? null;
+  removeTask(t, id);
+  renderTree(prev);
+  save();
+}
+
+function renderTree(focusId?: string | null, caret?: number | null) {
   const t = active() ?? null;
   treeRev += 1;
   const element = React.createElement(TaskTree, {
     topic: t,
     rev: treeRev,
     focusedTaskId,
-    expandedIds,
-    getEditTargetId: () => editTargetId,
     overlayContainer: treeEl.ownerDocument.body,
     fmtRemaining,
-    onFocusTask: (id, label) => {
+    onFocusTask: (id, field) => {
       markActiveRow(id);
-      snapTo(label);
+      snapTo(field);
     },
     onToggleFold: (id) => {
       const cur = active();
@@ -452,30 +497,27 @@ function renderTree(focusId?: string | null) {
       renderTree();
       save();
     },
-    onToggleEdit: (id) => {
-      if (editTargetId === id && !editPop.classList.contains('hidden')) closeEditPop();
-      else openEditPop(id);
-    },
-    onOpenEdit: (id) => openEditPop(id),
-    onAddSubtask: (parentId) => {
-      const cur = active();
-      if (!cur) return;
-      const node = addTask(cur, parentId);
-      if (node) {
-        renderTree(node.id);
-        save();
-        openEditPop(node.id);
-      }
-    },
+    onAddSubtask: (parentId) => addSubtask(parentId),
+    onAddSibling: (id) => addSibling(id),
     onIndent: (id) => doIndent(id),
     onOutdent: (id) => doOutdent(id),
     onDelete: (node) => deleteTask(node),
+    onDeleteEmpty: (id) => deleteEmpty(id),
     onOpenTimer: (id) => {
       markActiveRow(id);
       openTimerPop(id);
     },
+    onTextChange: (id, text) => {
+      const cur = active();
+      const loc = cur && locate(cur.tasks, id);
+      if (!cur || !loc) return;
+      loc.node.text = text;
+      touch(cur);
+      const field = fieldFor(id);
+      if (field) autosizeField(field);
+      save();
+    },
     onDragStartTask: (id) => {
-      closeEditPop(false);
       closeTimerPop();
       markActiveRow(id);
     },
@@ -493,19 +535,7 @@ function renderTree(focusId?: string | null) {
   });
   if (!t) return;
   updateBadges();
-  if (focusId) {
-    const label = labelFor(focusId);
-    if (label) {
-      // focusId only follows explicit actions (create/indent/outdent/delete):
-      // focus the label for the active-row marker; creation flows then open
-      // the ✎ editor on the new node.
-      label.focus();
-      snapTo(label);
-    }
-  }
-  // Re-anchor the open editor to its (possibly rebuilt) row; close it if the
-  // row is gone (deleted, topic switched).
-  if (editTargetId !== null) positionEditPop();
+  if (focusId) focusField(focusId, caret);
 }
 
 function renderTopicView() {
@@ -537,13 +567,12 @@ function renderTopicView() {
     view.classList.remove('hidden');
     view.classList.add('flex');
   }
-  // Render AFTER the view is visible: the label clamp reads scrollHeight, which
-  // is 0 while display:none — measuring hidden would collapse every row to 0px.
+  // Render AFTER the view is visible: auto-height fields read scrollHeight,
+  // which is 0 while display:none — measuring hidden would collapse every row.
   renderTree();
 }
 
 function selectTopic(id: string | null) {
-  closeEditPop(false);
   activeId = id;
   focusedTaskId = null;
   renderTopics();
@@ -567,6 +596,17 @@ titleInput.addEventListener('input', () => {
   touch(t);
   save();
 });
+// Enter in the topic title moves straight into the list: focus the first task,
+// or add a blank one when the topic is empty.
+titleInput.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  titleInput.blur();
+  const t = active();
+  if (!t) return;
+  if (t.tasks.length === 0) addRoot();
+  else focusField(t.tasks[0]!.id);
+});
 titleInput.addEventListener('change', () => {
   const t = active();
   if (!t) return;
@@ -578,16 +618,7 @@ titleInput.addEventListener('change', () => {
   save();
 });
 
-document.getElementById('add-root')!.addEventListener('click', () => {
-  const t = active();
-  if (!t) return;
-  const node = addTask(t, null);
-  if (node) {
-    renderTree(node.id);
-    save();
-    openEditPop(node.id);
-  }
-});
+document.getElementById('add-root')!.addEventListener('click', () => addRoot());
 
 fadeBtn.addEventListener('click', () => {
   fadeOn = !fadeOn;
@@ -596,148 +627,6 @@ fadeBtn.addEventListener('click', () => {
   if (!fadeOn) topicViewEl.classList.remove('fade-idle');
   setStatus(fadeOn ? 'Fade on — floating window dims when the pointer leaves' : 'Fade off');
 });
-
-// --- Task text editor (✎ popover) ---------------------------------------------------
-// The row text is a read-only label; editing happens in a small popover anchored
-// to the row. Commits are write-through (every keystroke saves), so closing the
-// window mid-edit loses nothing; Esc is the only path that reverts.
-function labelFor(id: string): TaskLabel | null {
-  return treeEl.querySelector<TaskLabel>(`[data-id="${CSS.escape(id)}"] [data-label]`);
-}
-
-function editNode(): { t: Topic; n: TaskNode } | null {
-  const t = active();
-  const loc = t && editTargetId !== null ? locate(t.tasks, editTargetId) : null;
-  return t && loc ? { t, n: loc.node } : null;
-}
-
-function autosizeEditText() {
-  editText.style.height = 'auto';
-  editText.style.height = `${Math.min(editText.scrollHeight, 240)}px`;
-}
-
-/** Anchor the popover below its row (above when there's no room), clamped to the
- *  viewport of whichever document hosts it — the board or the PiP window. */
-function positionEditPop() {
-  if (editTargetId === null) return;
-  const row = treeEl.querySelector<HTMLElement>(`[data-id="${CSS.escape(editTargetId)}"]`);
-  if (!row) {
-    closeEditPop();
-    return;
-  }
-  const win = editPop.ownerDocument.defaultView;
-  if (!win) return;
-  if (editResizeWin !== win) {
-    editResizeWin?.removeEventListener('resize', positionEditPop);
-    editResizeWin = win;
-    win.addEventListener('resize', positionEditPop);
-  }
-  const r = row.getBoundingClientRect();
-  const left = Math.max(8, Math.min(r.left, win.innerWidth - editPop.offsetWidth - 8));
-  let top = r.bottom + 4;
-  if (top + editPop.offsetHeight > win.innerHeight - 8) top = Math.max(8, r.top - editPop.offsetHeight - 4);
-  editPop.style.left = `${left}px`;
-  editPop.style.top = `${top}px`;
-}
-
-function openEditPop(id: string) {
-  closeTimerPop(); // one popover at a time
-  const t = active();
-  const loc = t && locate(t.tasks, id);
-  if (!t || !loc) return;
-  editTargetId = id;
-  editOriginalText = loc.node.text;
-  markActiveRow(id);
-  editText.value = loc.node.text;
-  editPop.classList.remove('hidden');
-  autosizeEditText();
-  positionEditPop();
-  labelFor(id)?.relayout?.();
-  editText.focus();
-  editText.setSelectionRange(editText.value.length, editText.value.length);
-}
-
-function closeEditPop(sync = true) {
-  const id = editTargetId;
-  editPop.classList.add('hidden');
-  editTargetId = null;
-  editResizeWin?.removeEventListener('resize', positionEditPop);
-  editResizeWin = null;
-  if (id) {
-    if (sync) renderTree();
-    else labelFor(id)?.relayout?.();
-  }
-}
-
-/** Esc: restore the text the popover opened with, then close. */
-function cancelEdit() {
-  const cur = editNode();
-  if (cur && cur.n.text !== editOriginalText) {
-    cur.n.text = editOriginalText;
-    touch(cur.t);
-    const label = labelFor(cur.n.id);
-    if (label) {
-      label.textContent = editOriginalText;
-      label.relayout?.();
-    }
-    save();
-  }
-  closeEditPop();
-}
-
-editText.addEventListener('input', () => {
-  const cur = editNode();
-  if (!cur) {
-    closeEditPop();
-    return;
-  }
-  cur.n.text = editText.value;
-  touch(cur.t);
-  const label = labelFor(cur.n.id);
-  if (label) {
-    label.textContent = cur.n.text;
-    label.relayout?.();
-  }
-  autosizeEditText();
-  positionEditPop();
-  save();
-});
-
-editText.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
-    e.preventDefault(); // Shift+Enter inserts a newline instead
-    closeEditPop();
-  } else if (e.key === 'Tab') {
-    e.preventDefault();
-    const cur = editNode();
-    if (!cur) return;
-    if (e.shiftKey) doOutdent(cur.n.id);
-    else doIndent(cur.n.id);
-    editText.focus(); // renderTree focused the row label; keep typing in the editor
-  }
-  // No Backspace-on-empty delete here: clearing text to retype must never
-  // destroy the task — deletion stays on the row's × button (with its confirm).
-});
-
-editDoneBtn.addEventListener('click', () => closeEditPop());
-
-// Escape / outside-click close, on both the document and the topic-view mount
-// (same PiP rationale as the timer popover). ✎ and add-task clicks are exempt:
-// they open the editor, and the same click must not immediately close it.
-const onEditEscape = (e: Event) => {
-  if ((e as KeyboardEvent).key === 'Escape' && !editPop.classList.contains('hidden')) cancelEdit();
-};
-const onEditOutside = (e: Event) => {
-  if (editPop.classList.contains('hidden')) return;
-  if ((e.target as HTMLElement).closest('#edit-pop, [data-edit], #add-root')) return;
-  closeEditPop();
-};
-for (const target of [document, topicViewEl]) {
-  target.addEventListener('keydown', onEditEscape);
-  target.addEventListener('click', onEditOutside);
-}
-// Keep the popover anchored while the tree scrolls under it.
-treeScrollEl.addEventListener('scroll', positionEditPop, { passive: true });
 
 // --- Countdown timer --------------------------------------------------------------
 // UI-only: which task the open popover targets.
@@ -758,7 +647,6 @@ function closeTimerPop() {
 }
 
 function openTimerPop(id: string) {
-  closeEditPop(); // one popover at a time
   const t = active();
   const loc = t && locate(t.tasks, id);
   if (!loc) return;
@@ -787,6 +675,7 @@ function startTimer(minutes: number) {
 }
 
 timerBtn.addEventListener('click', () => {
+  closeMorePop();
   if (!timerPop.classList.contains('hidden')) {
     closeTimerPop();
     return;
@@ -829,15 +718,40 @@ for (const target of [document, document.getElementById('topic-view')!]) {
   target.addEventListener('click', onTimerOutside);
 }
 
+// --- ⋯ menu: keeps timer, export and fade out of the header ---------------------
+function closeMorePop() {
+  morePop.classList.add('hidden');
+  moreBtn.setAttribute('aria-expanded', 'false');
+}
+moreBtn.addEventListener('click', () => {
+  const opening = morePop.classList.contains('hidden');
+  if (opening) closeTimerPop();
+  morePop.classList.toggle('hidden', !opening);
+  moreBtn.setAttribute('aria-expanded', String(opening));
+});
+const onMoreEscape = (e: Event) => {
+  if ((e as KeyboardEvent).key === 'Escape') closeMorePop();
+};
+const onMoreOutside = (e: Event) => {
+  if (morePop.classList.contains('hidden')) return;
+  if ((e.target as HTMLElement).closest('#more-pop, #more')) return;
+  closeMorePop();
+};
+for (const target of [document, topicViewEl]) {
+  target.addEventListener('keydown', onMoreEscape);
+  target.addEventListener('click', onMoreOutside);
+}
+
 // --- Export ---------------------------------------------------------------------
 const exportPdfBtn = document.getElementById('export-pdf') as HTMLButtonElement;
 const exportMdBtn = document.getElementById('export-md') as HTMLButtonElement;
 exportPdfBtn.addEventListener('click', async () => {
+  closeMorePop();
   const t = active();
   if (!t || exportPdfBtn.disabled) return;
   if (countNodes(t.tasks) === 0) { setStatus('Add some tasks first'); return; }
   exportPdfBtn.disabled = true;
-  exportPdfBtn.textContent = '…';
+  exportPdfLabel.textContent = 'Working…';
   try {
     // Lazy-load jsPDF so the board's initial bundle stays small.
     const { exportTopicPdf } = await import('../../utils/pdf');
@@ -847,10 +761,11 @@ exportPdfBtn.addEventListener('click', async () => {
     setStatus(`PDF failed: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
     exportPdfBtn.disabled = false;
-    exportPdfBtn.textContent = '↓ PDF';
+    exportPdfLabel.textContent = 'Export PDF';
   }
 });
 exportMdBtn.addEventListener('click', () => {
+  closeMorePop();
   const t = active();
   if (!t) return;
   if (countNodes(t.tasks) === 0) { setStatus('Add some tasks first'); return; }
@@ -876,7 +791,7 @@ browser.storage?.onChanged.addListener((changes, areaName) => {
   }
   const ae = document.activeElement;
   const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
-  if (typing && (ae.closest('#tree') || ae.closest('#edit-pop') || ae.id === 'topic-title')) return; // mid-keystroke
+  if (typing && (ae.closest('#tree') || ae.id === 'topic-title')) return; // mid-keystroke
   topics = sanitizeTopics(next);
   lastSavedSnap = null; // stored value changed under us — the next save must write
   if (!active()) selectTopic(topics[0]?.id ?? null);
@@ -904,6 +819,29 @@ function mirrorStyles(target: Document) {
       /* cross-origin sheet — nothing we can copy */
     }
   }
+}
+
+async function minimizeBoardWindow() {
+  try {
+    const w = await browser.windows.getCurrent();
+    if (w.id != null) {
+      boardWindowId = w.id;
+      await browser.windows.update(w.id, { state: 'minimized' });
+    }
+  } catch {
+    /* windows API unavailable — leave the board where it is */
+  }
+}
+
+async function restoreBoardWindow() {
+  try {
+    if (boardWindowId != null) {
+      await browser.windows.update(boardWindowId, { state: 'normal', focused: true });
+    }
+  } catch {
+    /* window may be gone */
+  }
+  boardWindowId = null;
 }
 
 async function floatIntoPip() {
@@ -934,6 +872,7 @@ async function floatIntoPip() {
     win.document.body.append(mount);
     win.document.addEventListener('mouseenter', () => applyFade(false));
     win.document.addEventListener('mouseleave', () => applyFade(true));
+    win.addEventListener('resize', relayoutFields);
     mount.classList.remove('hidden');
     mount.classList.add('flex');
     // Recreate the React root in the PiP document so every tree node gets PiP's
@@ -946,6 +885,7 @@ async function floatIntoPip() {
     ph.classList.remove('hidden');
     ph.classList.add('flex');
     floatBtn.textContent = '⧉ Dock';
+    void minimizeBoardWindow();
     setStatus('floating ✓ — close the PiP window to dock it back');
     const dockBack = () => {
       if (!pipWin) return; // already docked — pagehide and explicit Dock can both run
@@ -958,6 +898,7 @@ async function floatIntoPip() {
       floatBtn.textContent = '⧉ Float';
       statusEl.textContent = '';
       renderTopicView();
+      void restoreBoardWindow();
     };
     restoreDock = dockBack;
     win.addEventListener('pagehide', dockBack);
@@ -979,10 +920,22 @@ floatBtn.addEventListener('click', () => {
 // --- Init -------------------------------------------------------------------------
 void (async () => {
   const pref = await browser.storage?.local.get(['fade']);
-  fadeOn = pref?.fade !== false;
+  fadeOn = pref?.fade === true;
   updateFadeBtn();
   topics = await loadTopics();
+  let freshId: string | null = null;
+  if (topics.length === 0) {
+    // First run: land in a topic with a blank row already focused — open, type.
+    const t = newTopic('Inbox');
+    const first = addTask(t, null);
+    topics = [t];
+    freshId = first?.id ?? null;
+  }
   selectTopic(topics[0]?.id ?? null);
+  if (freshId) {
+    save();
+    focusField(freshId);
+  }
   // One shared 1s tick: refreshes chip text/state in place — never renderTree()
   // or save(), so label identity and focus survive while typing (also in PiP,
   // where this board-window interval keeps running on the moved DOM).

@@ -4,36 +4,24 @@
 
 # Fission
 
-**Nested to-do lists that float on top.**
+**Break big tasks into small steps that float on top.**
 
-Break any task down up to 10 levels deep, float the tree in an always-on-top Picture-in-Picture window, and export to PDF or Markdown.
+Type a task, press Enter for the next one, Tab to nest it. When it's time to work, float the list into an always-on-top Picture-in-Picture window and check things off as you go.
 
 [![Chrome 116+][chrome-badge]][pip-docs]
 [![Manifest V3][mv3-badge]][repo-url]
 [![Local-Only][privacy-badge]](./PRIVACY.md)
 [![MIT License][license-badge]](./LICENSE)
 
-[Features](#features) · [Screenshots](#screenshots) · [Install](#install) · [Shortcuts](#keyboard-shortcuts) · [Development](#development)
-
-<br />
-
-<img src="./store-assets/01-nested-checklists.png" alt="Fission nested checklists" width="840" />
+[How it works](#how-it-works) · [More](#more-when-you-need-it) · [Install](#install) · [Shortcuts](#keyboard-shortcuts) · [Development](#development)
 
 </div>
 
 ---
 
-## Features
-
-- **10-level nesting** — Split tasks into subtasks (`＋`), indent/outdent up to 10 tiers, collapse branches (`▾`/`▸`), and reorder sibling tasks via drag-and-drop.
-- **Down-only cascade & progress** — Checking a parent cascades to its subtree without letting child toggles overwrite the parent, paired with live `done/total` progress badges.
-- **Floating Document PiP** — Click **⧉ Float** to pop the live checklist into an always-on-top window with full editing, active-row highlight, and optional **◑ Fade** (dims on pointer leave while keeping the active task crisp).
-- **Per-task timers** — Start `5 / 15 / 25 / 45 min` or custom countdowns (`⏱ Timer`) that persist across reloads and stay live inside the floating window.
-- **Click-safe, scannable UI** — Read-only labels prevent accidental edits (`✎` or `Enter` opens the anchored editor); long lines clamp with a `⤢` expand toggle and deep trees scroll horizontally with snap-to-active.
-- **Visual PDF & Markdown export** — Export a left-to-right vector tree diagram (lazy-loaded jsPDF with bundled CJK font support) or a nested `- [x]` Markdown checklist.
-- **100% local & private** — Write-through persistence in `chrome.storage.local`. No network calls, telemetry, or account required ([Privacy Policy](./PRIVACY.md)).
-
 ## Screenshots
+
+<img src="./store-assets/01-nested-checklists.png" alt="Fission nested checklists" width="840" />
 
 <table>
   <tr>
@@ -42,9 +30,27 @@ Break any task down up to 10 levels deep, float the tree in an always-on-top Pic
   </tr>
   <tr>
     <td width="50%"><img src="./store-assets/04-pdf-and-markdown-export.png" alt="Visual PDF and Markdown export" /></td>
-    <td width="50%"><img src="./store-assets/05-deep-nesting-and-privacy.png" alt="Deep nesting and local-only privacy" /></td>
+    <td width="50%"><img src="./store-assets/05-deep-nesting-and-privacy.png" alt="Deep nesting and key-first editing" /></td>
   </tr>
 </table>
+
+## How it works
+
+- **Type, Enter, Tab** — every task is a live field. Click the text and type; `Enter` adds the next task at the same level, `Tab` nests it under the task above (as deep as you need), `Shift + Tab` pulls it back out, `Backspace` on an empty row removes it. No popups, no edit mode.
+- **Down-only check-off** — checking a parent clears its whole subtree; a child never flips its parent. Parent rows are square and show how many subtasks are done (`3/5`); leaf rows are round.
+- **Floating Document PiP** — click **⧉ Float** to move the live list into an always-on-top window with full editing and an active-row highlight. The board steps out of the way while the list floats and comes back when you close the PiP window.
+- **Drag to reorder** — grab the handle on the left of a row to move it among its siblings, subtree included.
+- **Keyboard first** — the whole list is one column of fields: type, `Enter`, `Enter`, `Tab`, keep typing.
+- **100% local & private** — write-through persistence in `chrome.storage.local`. No network calls, telemetry, or account required ([Privacy Policy](./PRIVACY.md)).
+
+## More, when you need it
+
+The **⋯** menu in the header keeps the rest out of the way until you ask for it:
+
+- **Timer for current task** — `5 / 15 / 25 / 45 min` or a custom countdown on the task you're in; it persists across reloads and stays live while floating.
+- **Export PDF** — a left-to-right vector tree diagram (lazy-loaded jsPDF with bundled CJK font support).
+- **Export Markdown** — a nested `- [x]` checklist.
+- **Fade when idle** — while floating, dims everything but the current row when the pointer leaves the window. Off by default.
 
 ## Install
 
@@ -61,17 +67,18 @@ Load the unpacked extension in Chrome:
 
 1. Open `chrome://extensions` and enable **Developer mode**
 2. Click **Load unpacked** and select `.output/chrome-mv3`
-3. Click the Fission toolbar icon → **Open Fission**
+3. Click the Fission toolbar icon — the board opens directly, with a blank row ready to type into
 
 ## Keyboard Shortcuts
 
-| Key | Context | Action |
+| Key | Where | Action |
 | --- | --- | --- |
-| `Enter` | Selected task | Open editor popover |
-| `Enter` | Task editor | Save and close |
-| `Shift + Enter` | Task editor | Insert newline |
-| `Tab` / `Shift + Tab` | Task editor | Indent / outdent |
-| `Esc` | Task editor | Cancel edit |
+| `Enter` | Task field | Add the next task at the same level |
+| `Shift + Enter` | Task field | Newline inside the same task |
+| `Tab` / `Shift + Tab` | Task field | Nest under the task above / pull out one level |
+| `Backspace` | Empty task field | Remove the empty row |
+| `Esc` | Task field | Leave the field |
+| `⋯` | Header | Timer, export, fade |
 
 ## Development
 
@@ -91,6 +98,8 @@ Branded Chrome ≥ 137 blocks `--load-extension`. `pnpm dev` automatically uses 
 npx @puppeteer/browsers install chromium@latest --path ~/.hermes/browsers
 ```
 
+**If the toolbar icon stops responding after a save:** Chromium 160 disables an unpacked extension when it calls `chrome.runtime.reload()` — which WXT's hot reload uses. Restart `pnpm dev` to load the extension fresh; the icon works again until the next hot reload.
+
 </details>
 
 <details>
@@ -100,11 +109,10 @@ Built with **WXT**, **React 19**, **Tailwind CSS v4**, **Base UI**, **dnd-kit**,
 
 | Path | Role |
 | --- | --- |
-| `utils/tree.ts` | Topic/task model (incl. timers), tree ops, 10-tier depth rules, down-only cascade, Markdown export |
+| `utils/tree.ts` | Topic/task model (incl. timers), tree ops, unlimited nesting, down-only cascade, Markdown export |
 | `utils/pdf.ts` | Lazy-loaded jsPDF horizontal tree diagram renderer with bundled Noto Sans CJK (OFL-1.1) |
-| `entrypoints/background.ts` | Opens and focuses the single persistent board window |
-| `entrypoints/board/` | Topic sidebar, sortable checklist tree, Document PiP host, exports |
-| `entrypoints/popup/` | Toolbar launcher (popups unload on blur and cannot host PiP) |
+| `entrypoints/background.ts` | Toolbar click → opens and focuses the single persistent board window |
+| `entrypoints/board/` | Topic sidebar, inline-field checklist tree, Document PiP host, ⋯ menu (timer, export, fade) |
 | `public/icon/` | MV3 PNG icons (`16`–`128` px); source vector in `docs/fission-logo.svg` |
 
 </details>

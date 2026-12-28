@@ -3,7 +3,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_DEPTH,
   sanitizeTopics,
   newTopic,
   newNode,
@@ -14,6 +13,7 @@ import {
   topicProgress,
   toggleDone,
   addTask,
+  addSiblingAfter,
   indentBlockReason,
   canIndent,
   indentTask,
@@ -42,27 +42,27 @@ const maxDepthOf = (nodes, d = 1) =>
 
 test('subtreeHeight: leaf, deep chain, and unbounded breadth', () => {
   assert.equal(subtreeHeight(leaf()), 1);
-  assert.equal(subtreeHeight(chain(MAX_DEPTH)), MAX_DEPTH);
+  assert.equal(subtreeHeight(chain(25)), 25);
   // Regression: Math.max(...children.map()) overflowed the call stack here.
   const wide = leaf('parent');
   wide.children = Array.from({ length: 200_000 }, () => leaf());
   assert.equal(subtreeHeight(wide), 2);
 });
 
-test('sanitizeTopics: rejects garbage, fixes ids, clamps depth bombs', () => {
+test('sanitizeTopics: rejects garbage, fixes ids, keeps arbitrarily deep chains', () => {
   assert.deepEqual(sanitizeTopics(null), []);
   assert.deepEqual(sanitizeTopics('nope'), []);
-  const bomb = { id: 't', title: 'bomb', tasks: [] };
-  let cur = bomb.tasks;
-  for (let i = 0; i < MAX_DEPTH + 5; i++) {
+  const deep = { id: 't', title: 'deep', tasks: [] };
+  let cur = deep.tasks;
+  for (let i = 0; i < 40; i++) {
     const n = { id: 'n' + i, text: 'x', done: false, children: [] };
     cur.push(n);
     cur = n.children;
   }
   const dup = { id: 't', title: 'dup', tasks: [{ id: 'same', text: 'a', children: [{ id: 'same', text: 'b', children: [] }] }] };
-  const out = sanitizeTopics([bomb, dup, 42, null]);
+  const out = sanitizeTopics([deep, dup, 42, null]);
   assert.equal(out.length, 2);
-  assert.ok(maxDepthOf(out[0].tasks) <= MAX_DEPTH, 'depth clamped');
+  assert.equal(maxDepthOf(out[0].tasks), 40, 'no depth cap');
   const ids = [out[1].tasks[0].id, out[1].tasks[0].children[0].id];
   assert.notEqual(ids[0], ids[1], 'duplicate ids regenerated');
 });
@@ -81,18 +81,21 @@ test('sanitizeTopics: timer validation', () => {
   assert.equal(topic.tasks[2].timer, undefined);
 });
 
-test('addTask enforces the depth cap', () => {
-  const topic = newTopic('cap');
-  topic.tasks.push(chain(MAX_DEPTH));
+test('addTask nests to any depth', () => {
+  const topic = newTopic('deep');
+  topic.tasks.push(chain(25));
   // walk to the innermost node
   let cur = topic.tasks[0];
   while (cur.children.length) cur = cur.children[0];
-  assert.equal(locate(topic.tasks, cur.id).depth, MAX_DEPTH);
-  assert.equal(addTask(topic, cur.id, 'too deep'), null);
+  assert.equal(locate(topic.tasks, cur.id).depth, 25);
+  const child = addTask(topic, cur.id, 'deeper');
+  assert.ok(child);
+  assert.equal(locate(topic.tasks, child.id).depth, 26);
   assert.ok(addTask(topic, null, 'root ok'));
+  assert.equal(addTask(topic, 'ghost', 'nope'), null);
 });
 
-test('indent/outdent: sibling, height and depth guards', () => {
+test('indent/outdent: only the first sibling is blocked, depth is unlimited', () => {
   const topic = newTopic('io');
   const a = addTask(topic, null, 'a');
   const b = addTask(topic, null, 'b');
@@ -107,12 +110,15 @@ test('indent/outdent: sibling, height and depth guards', () => {
   assert.equal(locate(topic.tasks, b.id).depth, 1);
   assert.equal(canOutdent(topic, b.id), false); // root can't outdent
 
-  // height guard: indenting a tall subtree would exceed MAX_DEPTH
+  // indenting a tall subtree works: no depth/height cap
   const tall = newTopic('tall');
   addTask(tall, null, 'prev');
   const tallRoot = addTask(tall, null, 'tall');
-  tallRoot.children.push(chain(MAX_DEPTH - 1)); // height MAX_DEPTH-1 below it
-  assert.equal(indentBlockReason(tall, tallRoot.id), 'height');
+  tallRoot.children.push(chain(12)); // 12 levels below it
+  assert.equal(indentBlockReason(tall, tallRoot.id), null);
+  assert.ok(indentTask(tall, tallRoot.id));
+  assert.equal(locate(tall.tasks, tallRoot.id).depth, 2);
+  assert.equal(locate(tall.tasks, tallRoot.id).depth + subtreeHeight(tallRoot) - 1, 14);
 });
 
 test('toggleDone cascades down only', () => {
@@ -137,6 +143,26 @@ test('removeTask and countNodes', () => {
   assert.ok(removeTask(topic, p.id));
   assert.equal(countNodes(topic.tasks), 0);
   assert.equal(removeTask(topic, 'ghost'), false);
+});
+
+test('addSiblingAfter inserts right after the target at its own level', () => {
+  const topic = newTopic('sib');
+  const a = addTask(topic, null, 'A');
+  const b = addTask(topic, null, 'B');
+  const b1 = addTask(topic, b.id, 'B1');
+
+  const x = addSiblingAfter(topic, a.id, 'X');
+  assert.deepEqual(topic.tasks.map((n) => n.text), ['A', 'X', 'B']);
+  assert.equal(x.text, 'X');
+  assert.equal(topic.tasks[1].id, x.id);
+
+  // Inside a parent: the new sibling lands in the parent's children, after B1.
+  const y = addSiblingAfter(topic, b1.id, 'B2');
+  assert.deepEqual(b.children.map((n) => n.text), ['B1', 'B2']);
+  assert.equal(b.children[1].id, y.id);
+  assert.equal(locate(topic.tasks, y.id).parent.id, b.id);
+
+  assert.equal(addSiblingAfter(topic, 'ghost', 'nope'), null);
 });
 
 test('reorderTask: swaps same-level siblings with subtrees intact, blocks cross-level', () => {

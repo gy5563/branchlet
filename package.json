@@ -1,6 +1,6 @@
 {
   "name": "fission",
-  "description": "Fission — nested to-do lists that float on top.",
+  "description": "Fission — break big tasks into small steps that float on top.",
   "private": true,
   "version": "0.3.0",
   "type": "module",

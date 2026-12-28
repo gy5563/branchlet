@@ -11,62 +11,57 @@ import {
   type Topic,
   type TaskNode,
   type CheckState,
-  MAX_DEPTH,
-  canIndent,
-  canOutdent,
   checkState,
-  countNodes,
   progress,
 } from '../../utils/tree';
 
 const INDENT = 18; // px per tier
-const CLAMP_H = 44; // 2 lines (leading-5 = 20px) + 4px vertical padding
 
-export type TaskLabel = HTMLSpanElement & { relayout?: () => void };
+export type TaskField = HTMLTextAreaElement;
 
 export interface TaskTreeProps {
   topic: Topic | null;
   rev: number;
   focusedTaskId: string | null;
-  expandedIds: Set<string>;
-  getEditTargetId: () => string | null;
   overlayContainer: Element | null;
   fmtRemaining: (endsAt: number) => string;
-  onFocusTask: (id: string, label: HTMLElement) => void;
+  onFocusTask: (id: string, field: TaskField) => void;
   onToggleFold: (id: string) => void;
   onToggleDone: (id: string) => void;
-  onToggleEdit: (id: string) => void;
-  onOpenEdit: (id: string) => void;
   onAddSubtask: (parentId: string) => void;
+  onAddSibling: (id: string) => void;
   onIndent: (id: string) => void;
   onOutdent: (id: string) => void;
   onDelete: (node: TaskNode) => void;
+  onDeleteEmpty: (id: string) => void;
   onOpenTimer: (id: string) => void;
+  onTextChange: (id: string, text: string) => void;
   onDragStartTask: (id: string) => void;
   onReorder: (activeId: string, overId: string) => void;
 }
 
-const cbClass = (s: CheckState) =>
-  'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border text-[9px] leading-none ' +
+// Parents are square — they check their whole subtree. Leaves are round.
+const cbClass = (s: CheckState, parent: boolean) =>
+  'flex h-4 w-4 shrink-0 items-center justify-center border text-[9px] leading-none ' +
+  (parent ? 'rounded-[5px] ' : 'rounded-full ') +
   (s === 'all'
-    ? 'border-green-600 bg-green-600 text-white'
+    ? 'border-neutral-700 bg-neutral-700 text-white'
     : 'border-neutral-300 bg-white text-transparent hover:border-neutral-400');
 
 const cbGlyph = (s: CheckState) => (s === 'all' ? '✓' : '');
 
-const textClass = (done: boolean) =>
-  'block w-full whitespace-pre-wrap break-words rounded-md border border-transparent px-1 py-0.5 text-sm leading-5 outline-none' +
+const fieldClass = (done: boolean) =>
+  'block w-full resize-none overflow-hidden break-words rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm leading-5 outline-none placeholder:text-neutral-400 focus:border-neutral-300' +
   (done ? ' text-neutral-400 line-through' : '');
 
-const badgeClass = (p: { done: number; total: number }) =>
-  'shrink-0 text-[10px] tabular-nums ' +
-  (p.total === 0
-    ? 'text-neutral-400'
-    : p.done === p.total
-      ? 'text-green-600'
-      : p.done > 0
-        ? 'text-amber-600'
-        : 'text-neutral-400');
+const badgeClass = 'shrink-0 text-[10px] tabular-nums text-neutral-400';
+
+/** Grow a task field to its content (cap 200px, then scroll). Call only while visible. */
+export function autosizeField(el: HTMLTextAreaElement): void {
+  el.style.height = 'auto';
+  el.style.height = `${Math.min(el.scrollHeight, 200)}px`;
+  el.style.overflowY = el.scrollHeight > 200 ? 'auto' : 'hidden';
+}
 
 function ChevronIcon({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -93,7 +88,6 @@ function GripIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
       stroke="currentColor"
       strokeWidth={2}
       strokeLinecap="round"
-      strokeLinejoin="round"
       className={className}
       aria-hidden="true"
     >
@@ -108,88 +102,69 @@ function GripIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
 }
 
 interface TaskRowProps {
-  topic: Topic;
   node: TaskNode;
   depth: number;
   canDrag: boolean;
   rev: number;
   focusedTaskId: string | null;
-  expandedIds: Set<string>;
-  getEditTargetId: () => string | null;
   fmtRemaining: (endsAt: number) => string;
-  onFocusTask: (id: string, label: HTMLElement) => void;
+  onFocusTask: (id: string, field: TaskField) => void;
   onToggleFold: (id: string) => void;
   onToggleDone: (id: string) => void;
-  onToggleEdit: (id: string) => void;
-  onOpenEdit: (id: string) => void;
   onAddSubtask: (parentId: string) => void;
+  onAddSibling: (id: string) => void;
   onIndent: (id: string) => void;
   onOutdent: (id: string) => void;
   onDelete: (node: TaskNode) => void;
+  onDeleteEmpty: (id: string) => void;
   onOpenTimer: (id: string) => void;
+  onTextChange: (id: string, text: string) => void;
 }
 
 function TaskRow({
-  topic,
   node,
   depth,
   canDrag,
   rev,
   focusedTaskId,
-  expandedIds,
-  getEditTargetId,
   fmtRemaining,
   onFocusTask,
   onToggleFold,
   onToggleDone,
-  onToggleEdit,
-  onOpenEdit,
   onAddSubtask,
+  onAddSibling,
   onIndent,
   onOutdent,
   onDelete,
+  onDeleteEmpty,
   onOpenTimer,
+  onTextChange,
 }: TaskRowProps) {
   const { listeners } = useSortableItem();
-  const labelRef = React.useRef<TaskLabel | null>(null);
-  const expandBtnRef = React.useRef<HTMLButtonElement | null>(null);
-  const [expanded, setExpanded] = React.useState(() => expandedIds.has(node.id));
-
-  const layoutText = React.useCallback(() => {
-    const label = labelRef.current;
-    const expandBtn = expandBtnRef.current;
-    if (!label || !expandBtn) return;
-    const isOpen = expandedIds.has(node.id);
-    const overflowing = label.scrollHeight > CLAMP_H + 1;
-    const clamped =
-      !isOpen &&
-      label.ownerDocument.activeElement !== label &&
-      getEditTargetId() !== node.id;
-    const clamp = clamped && overflowing;
-    const borderV = label.offsetHeight - label.clientHeight;
-    label.style.maxHeight = clamp ? `${CLAMP_H + borderV}px` : '';
-    label.style.overflow = clamp ? 'hidden' : '';
-    expandBtn.style.display = overflowing ? '' : 'none';
-    expandBtn.textContent = isOpen ? '⤡' : '⤢';
-  }, [expandedIds, getEditTargetId, node.id]);
-
-  React.useLayoutEffect(() => {
-    const label = labelRef.current;
-    if (label) {
-      label.relayout = layoutText;
-    }
-    layoutText();
-  }, [layoutText, node.text, rev, expanded]);
-
+  const fieldRef = React.useRef<TaskField | null>(null);
+  const hasChildren = node.children.length > 0;
   const state = checkState(node);
   const prog = progress(node);
   const timerDone = !!node.timer && node.timer.endsAt <= Date.now();
-  const showIndent = canIndent(topic, node.id);
-  const showOutdent = canOutdent(topic, node.id);
+
+  // Uncontrolled field: React must not reset the DOM value back to the last
+  // rendered prop after each keystroke (no re-render happens while typing —
+  // saves are write-through). Sync explicitly only when the model differs,
+  // e.g. after an external storage write or a structural re-render.
+  React.useLayoutEffect(() => {
+    const el = fieldRef.current;
+    if (!el) return;
+    if (el.value !== node.text) el.value = node.text;
+    autosizeField(el);
+  }, [node.text, rev]);
 
   const handleRowMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!canDrag) return;
-    if ((e.target as HTMLElement).closest('button, input, textarea, [data-timer-id], [data-no-drag]')) {
+    if (
+      (e.target as HTMLElement).closest(
+        'button, input, textarea, [data-timer-id], [data-no-drag]',
+      )
+    ) {
       return;
     }
     (listeners?.onMouseDown as ((ev: React.MouseEvent) => void) | undefined)?.(e);
@@ -197,7 +172,11 @@ function TaskRow({
 
   const handleRowTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (!canDrag) return;
-    if ((e.target as HTMLElement).closest('button, input, textarea, [data-timer-id], [data-no-drag]')) {
+    if (
+      (e.target as HTMLElement).closest(
+        'button, input, textarea, [data-timer-id], [data-no-drag]',
+      )
+    ) {
       return;
     }
     (listeners?.onTouchStart as ((ev: React.TouchEvent) => void) | undefined)?.(e);
@@ -207,36 +186,32 @@ function TaskRow({
     <div
       data-id={node.id}
       className={
-        'row group flex min-w-full items-center gap-1 rounded-md px-1 py-0.5 hover:bg-neutral-100' +
+        'row group flex min-w-full items-start gap-1 rounded-md px-1 py-0.5 hover:bg-neutral-100' +
         (node.id === focusedTaskId ? ' row-active' : '') +
         (timerDone ? ' row-timer-done' : '')
       }
       style={{ paddingLeft: `${(depth - 1) * INDENT + 4}px` }}
       onMouseDown={handleRowMouseDown}
       onTouchStart={handleRowTouchStart}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest('button, [data-timer-id]')) return;
-        labelRef.current?.focus();
-      }}
     >
       {canDrag ? (
         <SortableItemHandle
           data-drag-handle={node.id}
           title="Drag to reorder (same level)"
           aria-label={`Reorder ${node.text || 'task'}`}
-          className="flex h-5 w-4 shrink-0 items-center justify-center rounded text-neutral-300 group-hover:text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+          className="mt-1 flex h-5 w-4 shrink-0 items-center justify-center rounded text-neutral-300 group-hover:text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
           onClick={(e) => e.stopPropagation()}
         >
           <GripIcon />
         </SortableItemHandle>
       ) : (
-        <span className="h-5 w-4 shrink-0" aria-hidden="true" />
+        <span className="mt-1 h-5 w-4 shrink-0" aria-hidden="true" />
       )}
 
-      {node.children.length > 0 ? (
+      {hasChildren ? (
         <button
           type="button"
-          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
           title={node.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}
           data-fold={node.id}
           onClick={(e) => {
@@ -247,17 +222,17 @@ function TaskRow({
           <ChevronIcon collapsed={node.collapsed} />
         </button>
       ) : (
-        <span className="h-6 w-6 shrink-0" />
+        <span className="mt-0.5 h-6 w-6 shrink-0" />
       )}
 
       <button
         type="button"
-        className={cbClass(state)}
+        className={'mt-1 ' + cbClass(state, hasChildren)}
         title={
-          node.children.length
+          hasChildren
             ? state === 'all'
               ? 'Uncheck all subtasks'
-              : 'Check all subtasks'
+              : 'Check this task and all its subtasks'
             : node.done
               ? 'Mark as not done'
               : 'Mark as done'
@@ -270,49 +245,44 @@ function TaskRow({
         {cbGlyph(state)}
       </button>
 
-      <div className="min-w-[220px] flex-1">
-        <span
-          ref={labelRef}
-          className={textClass(node.done)}
-          tabIndex={0}
+      <div className="flex min-w-0 flex-1 items-start">
+        <textarea
+          ref={fieldRef}
+          rows={1}
           data-label={node.id}
-          data-placeholder={depth === 1 ? 'Task…' : 'Subtask…'}
-          onFocus={(e) => {
-            onFocusTask(node.id, e.currentTarget);
-            layoutText();
+          placeholder={depth === 1 ? 'Task…' : 'Subtask…'}
+          defaultValue={node.text}
+          spellCheck={false}
+          className={fieldClass(node.done)}
+          onChange={(e) => {
+            onTextChange(node.id, e.target.value);
+            autosizeField(e.currentTarget);
           }}
-          onBlur={() => layoutText()}
+          onFocus={(e) => onFocusTask(node.id, e.currentTarget)}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return; // IME: Enter picks a candidate
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              onOpenEdit(node.id);
+              onAddSibling(node.id);
+            } else if (e.key === 'Tab') {
+              e.preventDefault();
+              if (e.shiftKey) onOutdent(node.id);
+              else onIndent(node.id);
+            } else if (e.key === 'Backspace' && node.text === '') {
+              e.preventDefault();
+              onDeleteEmpty(node.id);
+            } else if (e.key === 'Escape') {
+              e.currentTarget.blur();
             }
           }}
-        >
-          {node.text}
-        </span>
+        />
       </div>
 
-      <button
-        ref={expandBtnRef}
-        type="button"
-        className="shrink-0 rounded-md px-1 text-[10px] leading-4 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-        title="Expand / collapse text"
-        style={{ display: 'none' }}
-        onClick={(e) => {
-          e.stopPropagation();
-          e.preventDefault();
-          const next = !expandedIds.has(node.id);
-          if (next) expandedIds.add(node.id);
-          else expandedIds.delete(node.id);
-          setExpanded(next);
-          layoutText();
-        }}
-      />
-
-      <span data-badge={node.id} className={badgeClass(prog)}>
-        {prog.total ? `${prog.done}/${prog.total}` : ''}
-      </span>
+      {hasChildren && (
+        <span data-badge={node.id} className={'mt-1 ' + badgeClass}>
+          {prog.total ? `${prog.done}/${prog.total}` : ''}
+        </span>
+      )}
 
       {node.timer && (
         <span
@@ -320,7 +290,7 @@ function TaskRow({
           data-ends={String(node.timer.endsAt)}
           data-state={timerDone ? 'done' : 'running'}
           className={
-            'shrink-0 cursor-pointer rounded border border-neutral-200 px-1 text-[10px] tabular-nums text-neutral-500' +
+            'mt-1 shrink-0 cursor-pointer rounded border border-neutral-200 px-1 text-[10px] tabular-nums text-neutral-500' +
             (timerDone ? ' timer-done' : '')
           }
           title="Timer — click to change or cancel"
@@ -333,70 +303,28 @@ function TaskRow({
         </span>
       )}
 
-      <span className="flex shrink-0 items-center gap-0.5 opacity-0 group-hover:opacity-100">
-        <button
-          type="button"
-          data-edit={node.id}
-          className="rounded-md px-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-          title="Edit task"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleEdit(node.id);
-          }}
-        >
-          ✎
-        </button>
-        {depth < MAX_DEPTH && (
-          <button
-            type="button"
-            className="rounded-md px-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-            title="Add subtask"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddSubtask(node.id);
-            }}
-          >
-            ＋
-          </button>
-        )}
-        {showIndent && (
-          <button
-            type="button"
-            className="rounded-md px-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-            title="Indent (Tab)"
-            onClick={(e) => {
-              e.stopPropagation();
-              onIndent(node.id);
-            }}
-          >
-            →
-          </button>
-        )}
-        {showOutdent && (
-          <button
-            type="button"
-            className="rounded-md px-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-            title="Outdent (Shift+Tab)"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOutdent(node.id);
-            }}
-          >
-            ←
-          </button>
-        )}
-        <button
-          type="button"
-          className="rounded-md px-1 text-xs text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-          title="Delete task"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(node);
-          }}
-        >
-          ×
-        </button>
-      </span>
+      <button
+        type="button"
+        className="mt-0.5 shrink-0 rounded-md px-1 text-xs leading-6 text-neutral-300 hover:bg-neutral-100 hover:text-neutral-700"
+        title="Add subtask"
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddSubtask(node.id);
+        }}
+      >
+        ＋
+      </button>
+      <button
+        type="button"
+        className="mt-0.5 shrink-0 rounded-md px-1 text-xs leading-6 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-700 group-focus-within:opacity-100 group-hover:opacity-100"
+        title="Delete task"
+        onClick={(e) => {
+          e.stopPropagation();
+          onDelete(node);
+        }}
+      >
+        ×
+      </button>
     </div>
   );
 }
@@ -414,7 +342,7 @@ function DragOverlayRow({
 }) {
   const state = checkState(node);
   const prog = progress(node);
-  const childCount = countNodes(node.children);
+  const hasChildren = node.children.length > 0;
   const timerDone = !!node.timer && node.timer.endsAt <= Date.now();
 
   return (
@@ -422,25 +350,21 @@ function DragOverlayRow({
       data-drag-overlay="true"
       className={
         'flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
-        (timerDone
-          ? 'border-orange-600 bg-amber-50/95'
-          : isFocused
-            ? 'border-green-600 bg-green-50/95'
-            : 'border-neutral-300')
+        (isFocused ? 'border-neutral-400 bg-neutral-50/95' : 'border-neutral-300')
       }
       style={{ paddingLeft: `${(depth - 1) * INDENT + 4}px` }}
     >
       <span className="flex h-5 w-4 shrink-0 items-center justify-center text-neutral-500">
         <GripIcon />
       </span>
-      {node.children.length > 0 ? (
+      {hasChildren ? (
         <span className="flex h-6 w-6 shrink-0 items-center justify-center text-neutral-400">
           <ChevronIcon collapsed={node.collapsed} />
         </span>
       ) : (
         <span className="h-6 w-6 shrink-0" />
       )}
-      <span className={cbClass(state)}>{cbGlyph(state)}</span>
+      <span className={cbClass(state, hasChildren)}>{cbGlyph(state)}</span>
       <span
         className={
           'min-w-0 flex-1 truncate px-1 py-0.5 text-sm leading-5' +
@@ -449,13 +373,8 @@ function DragOverlayRow({
       >
         {node.text || (depth === 1 ? 'Task…' : 'Subtask…')}
       </span>
-      {childCount > 0 && (
-        <span className="shrink-0 rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-medium text-neutral-500">
-          +{childCount}
-        </span>
-      )}
-      {prog.total > 0 && (
-        <span className={badgeClass(prog)}>{`${prog.done}/${prog.total}`}</span>
+      {hasChildren && prog.total > 0 && (
+        <span className={badgeClass}>{`${prog.done}/${prog.total}`}</span>
       )}
       {node.timer && (
         <span
@@ -481,7 +400,6 @@ interface SiblingListProps extends Omit<TaskTreeProps, 'topic'> {
 
 function SiblingList(props: SiblingListProps) {
   const {
-    topic,
     nodes,
     depth,
     rev,
@@ -522,25 +440,23 @@ function SiblingList(props: SiblingListProps) {
             className="flex min-w-full flex-col"
           >
             <TaskRow
-              topic={topic}
               node={node}
               depth={depth}
               canDrag={canDrag}
               rev={rev}
               focusedTaskId={focusedTaskId}
-              expandedIds={props.expandedIds}
-              getEditTargetId={props.getEditTargetId}
               fmtRemaining={fmtRemaining}
               onFocusTask={props.onFocusTask}
               onToggleFold={props.onToggleFold}
               onToggleDone={props.onToggleDone}
-              onToggleEdit={props.onToggleEdit}
-              onOpenEdit={props.onOpenEdit}
               onAddSubtask={props.onAddSubtask}
+              onAddSibling={props.onAddSibling}
               onIndent={props.onIndent}
               onOutdent={props.onOutdent}
               onDelete={props.onDelete}
+              onDeleteEmpty={props.onDeleteEmpty}
               onOpenTimer={props.onOpenTimer}
+              onTextChange={props.onTextChange}
             />
             {!node.collapsed && node.children.length > 0 && (
               <SiblingList
