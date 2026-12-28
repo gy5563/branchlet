@@ -105,7 +105,7 @@ npx @puppeteer/browsers install chromium@latest --path ~/.hermes/browsers
 <details>
 <summary><strong>Project architecture &amp; stack</strong></summary>
 
-Built with **WXT**, **React 19**, **Tailwind CSS v4**, **Base UI**, **dnd-kit**, and **jsPDF**.
+Built with **WXT**, **React 19**, **Tailwind CSS v4**, **dnd-kit**, and **jsPDF** — set in **IBM Plex** (Sans / Serif / Mono, bundled locally).
 
 | Path | Role |
 | --- | --- |
@@ -113,6 +113,8 @@ Built with **WXT**, **React 19**, **Tailwind CSS v4**, **Base UI**, **dnd-kit**,
 | `utils/pdf.ts` | Lazy-loaded jsPDF horizontal tree diagram renderer with bundled Noto Sans CJK (OFL-1.1) |
 | `entrypoints/background.ts` | Toolbar click → opens and focuses the single persistent board window |
 | `entrypoints/board/` | Topic sidebar, inline-field checklist tree, Document PiP host, ⋯ menu (timer, export, fade) |
+| `DESIGN.md` | Design language: ink-on-paper tokens, IBM Plex typography roles, elevation, do's and don'ts |
+| `public/fonts/` | Bundled IBM Plex latin subsets (woff2, inlined at build for PiP) + Noto Sans CJK for PDF export |
 | `public/icon/` | MV3 PNG icons (`16`–`128` px); source vector in `docs/fission-logo.svg` |
 
 </details>
