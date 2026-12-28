@@ -15,7 +15,6 @@ import {
   type Topic,
   type TaskNode,
   type CheckState,
-  type Density,
   type DropZone,
   checkState,
   locate,
@@ -29,7 +28,6 @@ export interface TaskTreeProps {
   topic: Topic | null;
   rev: number;
   focusedTaskId: string | null;
-  density: Density;
   overlayContainer: Element | null;
   fmtRemaining: (endsAt: number) => string;
   onFocusTask: (id: string, field: TaskField) => void;
@@ -140,7 +138,6 @@ function GripIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
 interface TaskRowProps {
   node: TaskNode;
   depth: number;
-  density: Density;
   dropZone: DropZone | null;
   rev: number;
   focusedTaskId: string | null;
@@ -161,7 +158,6 @@ interface TaskRowProps {
 function TaskRow({
   node,
   depth,
-  density,
   dropZone,
   rev,
   focusedTaskId,
@@ -210,7 +206,7 @@ function TaskRow({
         (timerDone ? ' row-timer-done' : '') +
         (isDragging ? ' opacity-40' : '')
       }
-      style={{ paddingLeft: `${indentPx(depth, density)}px` }}
+      style={{ paddingLeft: `${indentPx(depth)}px` }}
     >
       <button
         ref={setActivatorNodeRef}
@@ -361,13 +357,11 @@ function TaskRow({
 function DragOverlayRow({
   node,
   depth,
-  density,
   isFocused,
   fmtRemaining,
 }: {
   node: TaskNode;
   depth: number;
-  density: Density;
   isFocused: boolean;
   fmtRemaining: (endsAt: number) => string;
 }) {
@@ -383,7 +377,7 @@ function DragOverlayRow({
         'pointer-events-none flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
         (isFocused ? 'border-neutral-400 bg-neutral-50/95' : 'border-neutral-300')
       }
-      style={{ paddingLeft: `${indentPx(depth, density)}px` }}
+      style={{ paddingLeft: `${indentPx(depth)}px` }}
     >
       <span className="flex h-5 w-4 shrink-0 items-center justify-center text-neutral-500">
         <GripIcon />
@@ -445,7 +439,6 @@ function SiblingList(props: SiblingListProps) {
           <TaskRow
             node={node}
             depth={depth}
-            density={props.density}
             dropZone={drop?.id === node.id ? drop.zone : null}
             rev={props.rev}
             focusedTaskId={props.focusedTaskId}
@@ -558,7 +551,6 @@ function TreeDrag(props: TaskTreeProps & { topic: Topic }) {
               <DragOverlayRow
                 node={activeNode}
                 depth={activeLoc.depth}
-                density={props.density}
                 isFocused={props.focusedTaskId === activeNode.id}
                 fmtRemaining={props.fmtRemaining}
               />

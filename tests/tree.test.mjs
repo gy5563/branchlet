@@ -213,15 +213,14 @@ test('toMarkdown + slugify', () => {
   assert.equal(slugify('Hello, World!'), 'hello-world');
 });
 
-test('indentPx caps visual indentation so deep rows keep their width', () => {
+test('indentPx: one unified scale — 16px per tier, flat at 68px after 4 tiers', () => {
   assert.equal(indentPx(1), 4);
-  assert.equal(indentPx(2), 22); // 4 + 18
-  assert.equal(indentPx(6), 94); // 4 + 5 * 18 — cap reached
-  assert.equal(indentPx(7), 94); // no further growth
-  assert.equal(indentPx(25), 94);
-  assert.equal(indentPx(1, 'compact'), 4);
-  assert.equal(indentPx(4, 'compact'), 40); // 4 + 3 * 12
-  assert.equal(indentPx(9, 'compact'), 40);
+  assert.equal(indentPx(2), 20); // 4 + 16
+  assert.equal(indentPx(3), 36);
+  assert.equal(indentPx(4), 52);
+  assert.equal(indentPx(5), 68); // 4 + 4 * 16 — cap reached
+  assert.equal(indentPx(6), 68); // no further growth
+  assert.equal(indentPx(25), 68);
 });
 
 test('moveTask: reorders siblings via before/after (same-list index shifts are safe)', () => {
