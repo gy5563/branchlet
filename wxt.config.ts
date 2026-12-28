@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -84,6 +84,27 @@ function sanitizeJspdfForCws() {
   };
 }
 
+// The board's @font-face rules point at /fonts/*.woff2 (public/fonts). Inline
+// those files as data URIs: the Document PiP window's document has no usable
+// base URL, so a URL reference would fail there even though copyStyleSheets
+// copies the rule. CJK text falls back to system fonts and is not inlined.
+function inlineFontUrls() {
+  const dir = join(process.cwd(), 'public', 'fonts');
+  return {
+    name: 'inline-font-urls',
+    enforce: 'pre' as const,
+    transform(code: string, id: string) {
+      if (!id.includes('style.css') || !code.includes("url('/fonts/")) return null;
+      const next = code.replace(/url\((['"]?)\/fonts\/([^'")]+)\1\)/g, (match, _q, file: string) => {
+        const path = join(dir, file);
+        if (!existsSync(path)) return match;
+        return `url("data:font/woff2;base64,${readFileSync(path).toString('base64')}")`;
+      });
+      return { code: next, map: null };
+    },
+  };
+}
+
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
@@ -104,6 +125,6 @@ export default defineConfig({
     ...(CHROMIUM ? { binaries: { chrome: CHROMIUM } } : {}),
   },
   vite: () => ({
-    plugins: [tailwindcss(), sanitizeJspdfForCws()],
+    plugins: [inlineFontUrls(), tailwindcss(), sanitizeJspdfForCws()],
   }),
 });

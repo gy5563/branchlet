@@ -83,71 +83,83 @@ let treeRev = 0;
 // Board window id while the list is floated, so docking can bring it back.
 let boardWindowId: number | null = null;
 
+// Inline UI icons (1.75–2px strokes, currentColor) — static strings only.
+const svgIcon = (body: string, size = 14, stroke = 2) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+const ICON = {
+  more: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+  float: svgIcon('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M10 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>', 13),
+  pencil: svgIcon('<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>', 12, 1.8),
+  x: svgIcon('<path d="M6 6l12 12M18 6 6 18"/>', 12, 1.8),
+};
+
 // Static markup only — all user text goes through .value / textContent.
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-  <div class="flex h-screen bg-neutral-50 font-sans text-neutral-800">
-    <aside class="flex w-56 shrink-0 flex-col border-r border-neutral-200 bg-white">
-      <div class="flex items-center justify-between px-3 py-2">
-        <span class="text-sm font-bold tracking-tight">Fission</span>
-        <span id="saved" class="text-xs text-neutral-400"></span>
+  <div class="flex h-dvh bg-paper font-sans text-ink">
+    <aside class="flex w-56 shrink-0 flex-col border-r border-rule bg-paper">
+      <div class="flex items-center gap-1.5 px-3 pb-2 pt-3">
+        <img src="/icon/32.png" width="20" height="20" alt="" class="-ml-1 select-none" />
+        <span class="font-serif text-[17px] font-semibold leading-none">Fission</span>
+        <span id="saved" class="ml-auto font-mono text-[10px] text-ink-3"></span>
       </div>
-      <div class="px-2 pb-2">
-        <button id="new-topic" class="w-full rounded-md border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 hover:border-neutral-400 hover:text-neutral-800">
-          + New topic
-        </button>
+      <div class="px-3 pb-3">
+        <button id="new-topic"
+          class="h-8 w-full rounded-lg border border-rule bg-sheet text-[12.5px] font-medium text-ink-2 transition-colors hover:border-ink-4 hover:text-ink">+ New topic</button>
       </div>
-      <div id="topics" class="min-h-0 flex-1 overflow-y-auto"></div>
+      <div class="px-4 pb-1 text-[11px] font-medium text-ink-3">Topics</div>
+      <div id="topics" class="min-h-0 flex-1 overflow-y-auto px-2 pb-3"></div>
     </aside>
-    <main id="pane" class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div id="empty" class="flex flex-1 items-center justify-center p-6 text-center text-sm text-neutral-400">
-        Create a topic to start breaking things down.
+    <main id="pane" class="flex min-h-0 min-w-0 flex-1 flex-col bg-sheet">
+      <div id="empty" class="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+        <p class="text-[13px] leading-5 text-ink-3">Create a topic to start breaking things down.</p>
+        <button id="empty-new-topic"
+          class="h-8 rounded-lg bg-ink px-3 text-[12.5px] font-medium text-sheet transition-colors hover:bg-ink-2">+ New topic</button>
       </div>
-      <div id="topic-view" class="hidden min-h-0 flex-1 flex-col">
-        <header class="relative flex items-center gap-2 border-b border-neutral-200 px-3 py-2">
-          <input id="topic-title" title="Rename topic"
-            class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm font-semibold outline-none hover:border-neutral-200 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200" />
-          <span id="topic-progress" class="shrink-0 text-xs text-neutral-400"></span>
-          <button id="more" title="Timer, export, fade" aria-haspopup="true" aria-expanded="false"
-            class="shrink-0 rounded-md px-2 py-1 text-sm leading-none text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800">⋯</button>
-          <button id="float" class="shrink-0 rounded-md bg-neutral-700 px-3 py-1 text-xs font-medium text-white hover:bg-neutral-800 shadow-sm">⧉ Float</button>
-          <div id="more-pop" class="absolute right-3 top-full z-10 mt-1 hidden w-48 rounded-lg border border-neutral-200 bg-white p-1 text-xs shadow-md">
+      <div id="topic-view" class="hidden min-h-0 flex-1 flex-col font-sans text-ink">
+        <header class="relative flex h-12 shrink-0 items-center gap-1.5 border-b border-rule bg-sheet px-4">
+          <input id="topic-title" title="Rename topic" spellcheck="false"
+            class="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-1 py-0.5 font-serif text-[16px] font-semibold leading-6 text-ink outline-none hover:border-rule focus:border-ink-4" />
+          <span id="topic-progress" class="mr-1 shrink-0 font-mono text-[11px] tabular-nums text-ink-3"></span>
+          <button id="more" title="Timer, export, fade" aria-haspopup="true" aria-expanded="false" aria-label="More actions"
+            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-2 transition-colors hover:bg-inset hover:text-ink">${ICON.more}</button>
+          <button id="float"
+            class="flex h-7 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-2.5 text-[12px] font-medium text-sheet transition-colors hover:bg-ink-2">${ICON.float}<span id="float-label">Float</span></button>
+          <div id="more-pop" class="absolute right-4 top-[calc(100%+6px)] z-10 hidden w-52 rounded-xl border border-rule bg-card p-1.5 text-[12.5px] text-ink-2 shadow-pop">
             <button id="timer" title="Set a countdown timer for the current task"
-              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100">Timer for current task<span class="text-[10px] text-neutral-400">⏱</span></button>
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-inset hover:text-ink">Timer for current task</button>
             <button id="export-pdf" title="Export the visual tree (with checked states) as PDF"
-              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100"><span id="export-pdf-label">Export PDF</span><span class="text-[10px] text-neutral-400">↓</span></button>
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-inset hover:text-ink"><span id="export-pdf-label">Export PDF</span></button>
             <button id="export-md" title="Export as a Markdown checklist"
-              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100">Export Markdown<span class="text-[10px] text-neutral-400">↓</span></button>
-            <div class="my-1 border-t border-neutral-100"></div>
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-inset hover:text-ink">Export Markdown</button>
+            <div class="my-1 border-t border-rule"></div>
             <button id="fade" title="Fade the floating window when the pointer leaves — the current task stays visible" aria-pressed="false"
-              class="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left hover:bg-neutral-100"><span>Fade when idle</span><span id="fade-check" class="text-neutral-500"></span></button>
+              class="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left transition-colors hover:bg-inset hover:text-ink"><span>Fade when idle</span><span id="fade-check" class="font-mono text-[11px] text-accent"></span></button>
           </div>
-          <div id="timer-pop"
-            class="absolute right-0 top-full z-10 mt-1 hidden w-56 rounded-lg border border-neutral-200 bg-white p-2 shadow-md">
-            <div class="flex gap-1">
-              <button data-timer-preset="5" class="flex-1 rounded-md border border-neutral-200 bg-white px-1 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">5 min</button>
-              <button data-timer-preset="15" class="flex-1 rounded-md border border-neutral-200 bg-white px-1 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">15 min</button>
-              <button data-timer-preset="25" class="flex-1 rounded-md border border-neutral-200 bg-white px-1 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">25 min</button>
-              <button data-timer-preset="45" class="flex-1 rounded-md border border-neutral-200 bg-white px-1 py-1 text-[10px] text-neutral-600 hover:bg-neutral-100 hover:text-neutral-800">45 min</button>
+          <div id="timer-pop" class="absolute right-4 top-[calc(100%+6px)] z-10 hidden w-60 rounded-xl border border-rule bg-card p-2.5 shadow-pop">
+            <div class="grid grid-cols-4 gap-1">
+              <button data-timer-preset="5" class="h-7 rounded-md border border-rule bg-sheet font-mono text-[11px] tabular-nums text-ink-2 transition-colors hover:border-ink-4 hover:text-ink">5 min</button>
+              <button data-timer-preset="15" class="h-7 rounded-md border border-rule bg-sheet font-mono text-[11px] tabular-nums text-ink-2 transition-colors hover:border-ink-4 hover:text-ink">15 min</button>
+              <button data-timer-preset="25" class="h-7 rounded-md border border-rule bg-sheet font-mono text-[11px] tabular-nums text-ink-2 transition-colors hover:border-ink-4 hover:text-ink">25 min</button>
+              <button data-timer-preset="45" class="h-7 rounded-md border border-rule bg-sheet font-mono text-[11px] tabular-nums text-ink-2 transition-colors hover:border-ink-4 hover:text-ink">45 min</button>
             </div>
-            <div class="mt-2 flex items-center gap-1">
+            <div class="mt-2 flex items-center gap-1.5">
               <input id="timer-custom" type="number" min="0.1" max="1440" step="0.1" value="25" title="Custom minutes"
-                class="w-16 rounded-md border border-neutral-200 px-1 py-0.5 text-xs outline-none focus:border-neutral-400 focus:ring-2 focus:ring-neutral-200" />
-              <span class="text-[10px] text-neutral-400">min</span>
-              <button id="timer-start" class="ml-auto rounded bg-neutral-600 px-2 py-1 text-[10px] font-medium text-white hover:bg-neutral-700 shadow-sm">Start</button>
+                class="h-7 w-16 rounded-md border border-rule bg-sheet px-1.5 font-mono text-[11px] text-ink outline-none focus:border-ink-4" />
+              <span class="text-[11px] text-ink-3">min</span>
+              <button id="timer-start" class="ml-auto h-7 rounded-md bg-ink px-2.5 text-[12px] font-medium text-sheet transition-colors hover:bg-ink-2">Start</button>
             </div>
-            <button id="timer-cancel" class="mt-2 hidden w-full rounded-md border border-neutral-200 bg-white px-2 py-1 text-[10px] text-red-500 hover:bg-neutral-100">Cancel timer</button>
+            <button id="timer-cancel" class="mt-1.5 hidden w-full rounded-md px-2 py-1 text-left text-[12px] text-ink-3 transition-colors hover:bg-inset hover:text-ink">Cancel timer</button>
           </div>
         </header>
-        <div id="tree-scroll" class="min-h-0 flex-1 overflow-auto p-3">
+        <div id="tree-scroll" class="min-h-0 flex-1 overflow-auto px-4 pb-6 pt-3">
           <div id="tree"></div>
           <button id="add-root"
-            class="mt-1 w-full rounded-md px-1 py-1 text-left text-sm text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700">
-            ＋ Add a task
-          </button>
+            class="mt-1 block w-full rounded-lg py-1.5 pr-2 text-left text-[13px] text-ink-3 transition-colors hover:bg-inset/45 hover:text-ink"
+            style="padding-left: 77px">+ Add a task</button>
         </div>
-        <p id="status" class="px-3 pb-2 text-xs text-neutral-500"></p>
+        <p id="status" class="min-h-5 shrink-0 px-4 pb-2 text-[12px] leading-5 text-ink-2"></p>
       </div>
-      <div id="pip-placeholder" class="hidden flex-1 items-center justify-center p-6 text-center text-sm text-neutral-400">
+      <div id="pip-placeholder" class="hidden flex-1 items-center justify-center p-6 text-center text-[13px] text-ink-3">
         Floating on top — close that window to bring the list back here.
       </div>
     </main>
@@ -176,6 +188,7 @@ const progressEl = document.getElementById('topic-progress')!;
 const savedEl = document.getElementById('saved')!;
 const statusEl = document.getElementById('status')!;
 const floatBtn = document.getElementById('float') as HTMLButtonElement;
+const floatLabel = document.getElementById('float-label')!;
 const fadeBtn = document.getElementById('fade') as HTMLButtonElement;
 const timerBtn = document.getElementById('timer') as HTMLButtonElement;
 const timerPop = document.getElementById('timer-pop')!;
@@ -258,7 +271,7 @@ function renderTopics() {
   topicsEl.innerHTML = '';
   if (topics.length === 0) {
     const p = document.createElement('p');
-    p.className = 'px-3 py-4 text-xs text-neutral-400';
+    p.className = 'px-4 py-3 text-[12px] leading-5 text-ink-3';
     p.textContent = 'No topics yet. A topic is a project or area you want to break down.';
     topicsEl.appendChild(p);
     return;
@@ -266,25 +279,27 @@ function renderTopics() {
   for (const t of topics) {
     const row = document.createElement('div');
     row.className =
-      'group flex cursor-pointer items-center gap-1 border-b border-neutral-100 px-2 py-2 ' +
-      (t.id === activeId ? 'bg-neutral-100' : 'hover:bg-neutral-50');
+      'group flex cursor-pointer items-center gap-0.5 rounded-lg px-2 py-1.5 transition-colors ' +
+      (t.id === activeId ? 'bg-inset' : 'hover:bg-inset/50');
 
     const body = document.createElement('div');
     body.className = 'min-w-0 flex-1';
     const title = document.createElement('p');
-    title.className = 'truncate text-xs font-medium';
+    title.className =
+      'truncate text-[13px] leading-5 ' +
+      (t.id === activeId ? 'font-medium text-ink' : 'text-ink-2 group-hover:text-ink');
     title.textContent = t.title;
     body.append(title);
 
     const rename = document.createElement('button');
     rename.className =
-      'rounded-md px-1 text-xs text-neutral-300 opacity-0 hover:bg-neutral-100 hover:text-neutral-700 group-hover:opacity-100';
-    rename.textContent = '✎';
+      'flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-colors hover:bg-paper hover:text-ink group-focus-within:opacity-100 group-hover:opacity-100';
+    rename.innerHTML = ICON.pencil;
     rename.title = 'Rename topic';
     rename.addEventListener('click', (e) => {
       e.stopPropagation();
       const input = document.createElement('input');
-      input.className = 'w-full rounded border border-neutral-300 px-1 text-xs outline-none';
+      input.className = 'w-full rounded border border-rule bg-card px-1 text-[13px] leading-5 text-ink outline-none focus:border-ink-3';
       input.value = t.title;
       title.replaceWith(input);
       input.focus();
@@ -311,8 +326,8 @@ function renderTopics() {
 
     const del = document.createElement('button');
     del.className =
-      'rounded-md px-1 text-xs text-neutral-300 opacity-0 hover:bg-neutral-100 hover:text-neutral-700 group-hover:opacity-100';
-    del.textContent = '×';
+      'flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 transition-colors hover:bg-paper hover:text-ink group-focus-within:opacity-100 group-hover:opacity-100';
+    del.innerHTML = ICON.x;
     del.title = 'Delete topic';
     del.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -332,7 +347,8 @@ function renderTopics() {
 
 // --- Tree ----------------------------------------------------------------------
 const badgeClass = (p: { done: number; total: number }) =>
-  'shrink-0 text-[10px] tabular-nums ' + (p.total === 0 ? 'text-neutral-300' : 'text-neutral-400');
+  'shrink-0 font-mono text-[10px] leading-4 tabular-nums ' +
+  (p.total === 0 ? 'text-ink-4' : 'text-ink-3');
 
 function updateBadges() {
   const t = active();
@@ -579,14 +595,16 @@ function selectTopic(id: string | null) {
 }
 
 // --- Topic-level controls -------------------------------------------------------
-document.getElementById('new-topic')!.addEventListener('click', () => {
+function createTopic() {
   const t = newTopic(`Topic ${topics.length + 1}`);
   topics.unshift(t);
   save();
   selectTopic(t.id);
   titleInput.focus();
   titleInput.select();
-});
+}
+document.getElementById('new-topic')!.addEventListener('click', createTopic);
+document.getElementById('empty-new-topic')!.addEventListener('click', createTopic);
 
 titleInput.addEventListener('input', () => {
   const t = active();
@@ -755,7 +773,7 @@ exportPdfBtn.addEventListener('click', async () => {
     // Lazy-load jsPDF so the board's initial bundle stays small.
     const { exportTopicPdf } = await import('../../utils/pdf');
     await exportTopicPdf(t, exportPdfBtn.ownerDocument);
-    setStatus('PDF exported ✓');
+    setStatus('PDF exported');
   } catch (err) {
     setStatus(`PDF failed: ${err instanceof Error ? err.message : String(err)}`);
   } finally {
@@ -775,7 +793,7 @@ exportMdBtn.addEventListener('click', () => {
     'text/markdown',
     exportMdBtn.ownerDocument,
   );
-  setStatus('Markdown exported ✓');
+  setStatus('Markdown exported');
 });
 
 // --- Cross-window sync -----------------------------------------------------------
@@ -863,7 +881,7 @@ async function floatIntoPip() {
     pipWin = win;
     win.document.title = `Fission — ${t.title}`;
     if (win.document.styleSheets.length === 0) mirrorStyles(win.document);
-    win.document.body.className = 'm-0 flex h-screen flex-col bg-neutral-50 font-sans text-neutral-800';
+    win.document.body.className = 'm-0 flex h-dvh flex-col bg-sheet font-sans text-ink antialiased';
     // Move the SAME topic view (header + tree) into the PiP window — live DOM,
     // so every edit/check/add works while floating, and docking restores it.
     const mount = document.getElementById('topic-view')!;
@@ -886,9 +904,9 @@ async function floatIntoPip() {
     const ph = document.getElementById('pip-placeholder')!;
     ph.classList.remove('hidden');
     ph.classList.add('flex');
-    floatBtn.textContent = '⧉ Dock';
+    floatLabel.textContent = 'Dock';
     void minimizeBoardWindow();
-    setStatus('floating ✓ — close the PiP window to dock it back');
+    setStatus('Floating — close the PiP window to dock it back');
     const dockBack = () => {
       if (!pipWin) return; // already docked — pagehide and explicit Dock can both run
       pipWin = null;
@@ -897,7 +915,7 @@ async function floatIntoPip() {
       mount.classList.remove('fade-idle');
       ph.classList.add('hidden');
       ph.classList.remove('flex');
-      floatBtn.textContent = '⧉ Float';
+      floatLabel.textContent = 'Float';
       statusEl.textContent = '';
       renderTopicView();
       void restoreBoardWindow();
@@ -949,11 +967,11 @@ void (async () => {
       const ends = Number(chip.dataset.ends);
       if (!Number.isFinite(ends)) continue;
       if (ends > Date.now()) {
-        chip.textContent = `⏱ ${fmtRemaining(ends)}`;
+        chip.textContent = fmtRemaining(ends);
       } else if (chip.dataset.state !== 'done') {
         chip.dataset.state = 'done';
         chip.classList.add('timer-done');
-        chip.textContent = '⏰ time’s up';
+        chip.textContent = 'time’s up';
         chip.closest('[data-id]')?.classList.add('row-timer-done');
         const t = active();
         const loc = t && locate(t.tasks, chip.dataset.timerId!);

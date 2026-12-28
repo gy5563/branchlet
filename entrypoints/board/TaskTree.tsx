@@ -76,19 +76,68 @@ function collectSubtreeIds(node: TaskNode, out: Set<string>): void {
 
 // Parents are square — they check their whole subtree. Leaves are round.
 const cbClass = (s: CheckState, parent: boolean) =>
-  'flex h-4 w-4 shrink-0 items-center justify-center border text-[9px] leading-none ' +
+  'flex h-4 w-4 shrink-0 items-center justify-center border ' +
   (parent ? 'rounded-[5px] ' : 'rounded-full ') +
   (s === 'all'
-    ? 'border-neutral-700 bg-neutral-700 text-white'
-    : 'border-neutral-300 bg-white text-transparent hover:border-neutral-400');
+    ? 'border-ink bg-ink text-sheet'
+    : 'border-ink-4 bg-sheet text-transparent hover:border-ink-3');
 
-const cbGlyph = (s: CheckState) => (s === 'all' ? '✓' : '');
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={3.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-2.5 w-2.5"
+      aria-hidden="true"
+    >
+      <path d="m5 12.5 4.5 4.5L19 7" />
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      className="h-3 w-3"
+      aria-hidden="true"
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function XIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      className="h-3 w-3"
+      aria-hidden="true"
+    >
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
+  );
+}
+
+const cbGlyph = (s: CheckState) => (s === 'all' ? <CheckIcon /> : null);
 
 const fieldClass = (done: boolean) =>
-  'block w-full resize-none overflow-hidden break-words rounded-md border border-transparent bg-transparent px-1 py-0.5 text-sm leading-5 outline-none placeholder:text-neutral-400 focus:border-neutral-300' +
-  (done ? ' text-neutral-400 line-through' : '');
+  'block w-full resize-none overflow-hidden break-words rounded-md border border-transparent bg-transparent px-1 py-0.5 text-[14px] leading-[1.45] outline-none placeholder:text-ink-3' +
+  (done ? ' text-ink-3 line-through' : ' text-ink');
 
-const badgeClass = 'shrink-0 text-[10px] tabular-nums text-neutral-400';
+const badgeClass = 'shrink-0 font-mono text-[10px] leading-4 tabular-nums text-ink-3';
 
 /** Grow a task field to its content (cap 200px, then scroll). Call only while visible. */
 export function autosizeField(el: HTMLTextAreaElement): void {
@@ -201,7 +250,7 @@ function TaskRow({
       data-id={node.id}
       data-drop={dropZone ?? undefined}
       className={
-        'row group relative flex min-w-full items-start gap-1 rounded-md px-1 py-0.5 hover:bg-neutral-100' +
+        'row group relative flex min-w-full items-start gap-1 rounded-lg px-1 py-1 hover:bg-inset/45' +
         (node.id === focusedTaskId ? ' row-active' : '') +
         (timerDone ? ' row-timer-done' : '') +
         (isDragging ? ' opacity-40' : '')
@@ -216,7 +265,7 @@ function TaskRow({
         data-drag-handle={node.id}
         title="Drag to move — drop on a task to nest, on its edge to reorder"
         aria-label={`Move ${node.text || 'task'}`}
-        className="mt-1 flex h-5 w-4 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-neutral-300 hover:bg-neutral-100 hover:text-neutral-700 active:cursor-grabbing"
+        className="mt-1 flex h-5 w-4 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-ink-4 hover:text-ink-2 active:cursor-grabbing"
         onClick={(e) => e.stopPropagation()}
       >
         <GripIcon />
@@ -225,7 +274,7 @@ function TaskRow({
       {hasChildren ? (
         <button
           type="button"
-          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
+          className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-3 hover:bg-inset hover:text-ink"
           title={node.collapsed ? 'Expand subtasks' : 'Collapse subtasks'}
           data-fold={node.id}
           onClick={(e) => {
@@ -244,7 +293,7 @@ function TaskRow({
           data-depth-chip={node.id}
           data-no-drag
           title={`Nesting level ${depth}`}
-          className="mt-1 shrink-0 rounded bg-neutral-100 px-1 text-[10px] leading-4 tabular-nums text-neutral-400"
+          className="mt-1 shrink-0 rounded bg-inset px-1 font-mono text-[10px] leading-4 tabular-nums text-ink-3"
         >
           L{depth}
         </span>
@@ -315,7 +364,7 @@ function TaskRow({
           data-ends={String(node.timer.endsAt)}
           data-state={timerDone ? 'done' : 'running'}
           className={
-            'mt-1 shrink-0 cursor-pointer rounded border border-neutral-200 px-1 text-[10px] tabular-nums text-neutral-500' +
+            'mt-1 shrink-0 cursor-pointer rounded border border-rule bg-sheet px-1 font-mono text-[10px] leading-4 tabular-nums text-ink-2' +
             (timerDone ? ' timer-done' : '')
           }
           title="Timer — click to change or cancel"
@@ -324,31 +373,31 @@ function TaskRow({
             onOpenTimer(node.id);
           }}
         >
-          {timerDone ? '⏰ time’s up' : `⏱ ${fmtRemaining(node.timer.endsAt)}`}
+          {timerDone ? 'time’s up' : fmtRemaining(node.timer.endsAt)}
         </span>
       )}
 
       <button
         type="button"
-        className="mt-0.5 shrink-0 rounded-md px-1 text-xs leading-6 text-neutral-300 hover:bg-neutral-100 hover:text-neutral-700"
+        className="mt-0.5 flex h-6 w-5 shrink-0 items-center justify-center rounded-md text-ink-4 hover:bg-inset hover:text-ink"
         title="Add subtask"
         onClick={(e) => {
           e.stopPropagation();
           onAddSubtask(node.id);
         }}
       >
-        ＋
+        <PlusIcon />
       </button>
       <button
         type="button"
-        className="mt-0.5 shrink-0 rounded-md px-1 text-xs leading-6 text-neutral-400 opacity-0 hover:bg-neutral-100 hover:text-neutral-700 group-focus-within:opacity-100 group-hover:opacity-100"
+        className="mt-0.5 flex h-6 w-5 shrink-0 items-center justify-center rounded-md text-ink-4 opacity-0 hover:bg-inset hover:text-ink group-focus-within:opacity-100 group-hover:opacity-100"
         title="Delete task"
         onClick={(e) => {
           e.stopPropagation();
           onDelete(node);
         }}
       >
-        ×
+        <XIcon />
       </button>
     </div>
   );
@@ -374,31 +423,31 @@ function DragOverlayRow({
     <div
       data-drag-overlay="true"
       className={
-        'pointer-events-none flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
-        (isFocused ? 'border-neutral-400 bg-neutral-50/95' : 'border-neutral-300')
+        'pointer-events-none flex items-center gap-1 rounded-lg border bg-card px-1 py-1 font-sans text-ink shadow-pop ring-1 ring-ink/5 ' +
+        (isFocused ? 'border-ink-4' : 'border-rule')
       }
       style={{ paddingLeft: `${indentPx(depth)}px` }}
     >
-      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-neutral-500">
+      <span className="flex h-5 w-4 shrink-0 items-center justify-center text-ink-3">
         <GripIcon />
       </span>
       {hasChildren ? (
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center text-neutral-400">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center text-ink-3">
           <ChevronIcon collapsed={node.collapsed} />
         </span>
       ) : (
         <span className="h-6 w-6 shrink-0" />
       )}
       {depth > 1 && (
-        <span className="shrink-0 rounded bg-neutral-100 px-1 text-[10px] leading-4 tabular-nums text-neutral-400">
+        <span className="shrink-0 rounded bg-inset px-1 font-mono text-[10px] leading-4 tabular-nums text-ink-3">
           L{depth}
         </span>
       )}
       <span className={cbClass(state, hasChildren)}>{cbGlyph(state)}</span>
       <span
         className={
-          'min-w-0 flex-1 truncate px-1 py-0.5 text-sm leading-5' +
-          (node.done ? ' text-neutral-400 line-through' : '')
+          'min-w-0 flex-1 truncate px-1 py-0.5 text-[14px] leading-[1.45]' +
+          (node.done ? ' text-ink-3 line-through' : ' text-ink')
         }
       >
         {node.text || (depth === 1 ? 'Task…' : 'Subtask…')}
@@ -409,13 +458,13 @@ function DragOverlayRow({
       {node.timer && (
         <span
           className={
-            'shrink-0 rounded border px-1 text-[10px] tabular-nums ' +
+            'shrink-0 rounded border px-1 font-mono text-[10px] leading-4 tabular-nums ' +
             (timerDone
-              ? 'border-amber-400 bg-amber-100 text-amber-800'
-              : 'border-neutral-200 text-neutral-500')
+              ? 'border-amber bg-amber-soft text-amber-ink'
+              : 'border-rule bg-sheet text-ink-2')
           }
         >
-          {timerDone ? '⏰ time’s up' : `⏱ ${fmtRemaining(node.timer.endsAt)}`}
+          {timerDone ? 'time’s up' : fmtRemaining(node.timer.endsAt)}
         </span>
       )}
     </div>
