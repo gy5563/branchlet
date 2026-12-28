@@ -1,32 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <filter id="filter-1" filterUnits="userSpaceOnUse" x="230" y="66" width="252" height="152" color-interpolation-filters="sRGB">
+    <filter id="filter-1" filterUnits="userSpaceOnUse" x="250" y="40" width="240" height="152" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
       <feOffset dx="0" dy="8" result="shadow"/>
       <feFlood flood-color="#000000" flood-opacity="0.28"/>
       <feComposite in2="shadow" operator="in" result="paint"/>
       <feMerge><feMergeNode in="paint"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
-    <linearGradient id="root-gradient" x1="64" y1="214" x2="148" y2="298" gradientUnits="userSpaceOnUse">
+    <linearGradient id="root-gradient" x1="58" y1="214" x2="142" y2="298" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#3f3f46"/>
       <stop offset="1" stop-color="#18181b"/>
     </linearGradient>
-    <linearGradient id="active-gradient" x1="264" y1="100" x2="448" y2="184" gradientUnits="userSpaceOnUse">
+    <linearGradient id="active-gradient" x1="278" y1="66" x2="462" y2="150" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#22c55e"/>
       <stop offset="1" stop-color="#16a34a"/>
     </linearGradient>
   </defs>
   <title>Fission Logo</title>
-  <!-- Glyph only (no backing badge). Geometry is the original 464-unit drawing,
-       scaled/cropped so the graphic fills the 512 canvas (root node at left edge). -->
-  <g id="Glyph" transform="translate(-83.409 -77.0) scale(1.303265)">
-    <path id="Branch_Top" d="M142 256 C254 256 158 142 270 142" fill="none" stroke="#27272a" stroke-width="14" stroke-linecap="round"/>
-    <path id="Branch_Bottom" d="M142 256 C254 256 158 370 270 370" fill="none" stroke="#27272a" stroke-width="14" stroke-linecap="round"/>
-    <path id="Root_Node" d="M90 214 L122 214 C136.359 214 148 225.641 148 240 L148 272 C148 286.359 136.359 298 122 298 L90 298 C75.641 298 64 286.359 64 272 L64 240 C64 225.641 75.641 214 90 214 Z" fill="url(#root-gradient)"/>
+  <!-- Glyph only (no backing badge): one root task branching into three tasks —
+       active/floating (green), to-do (outlined), secondary (gray). -->
+  <g id="Glyph" transform="translate(-72.08 -62.76) scale(1.242718)">
+    <path id="Branch_Top" d="M142 256 C260 256 160 108 278 108" fill="none" stroke="#27272a" stroke-width="14" stroke-linecap="round"/>
+    <path id="Branch_Middle" d="M142 256 L278 256" fill="none" stroke="#27272a" stroke-width="14" stroke-linecap="round"/>
+    <path id="Branch_Bottom" d="M142 256 C260 256 160 406 278 406" fill="none" stroke="#27272a" stroke-width="14" stroke-linecap="round"/>
+    <path id="Root_Node" d="M84 214 L116 214 C130.359 214 142 225.641 142 240 L142 272 C142 286.359 130.359 298 116 298 L84 298 C69.641 298 58 286.359 58 272 L58 240 C58 225.641 69.641 214 84 214 Z" fill="url(#root-gradient)"/>
     <g filter="url(#filter-1)">
-      <path id="Active_Floating_Node" d="M306 100 L406 100 C429.196 100 448 118.804 448 142 L448 142 C448 165.196 429.196 184 406 184 L306 184 C282.804 184 264 165.196 264 142 L264 142 C264 118.804 282.804 100 306 100 Z" fill="url(#active-gradient)"/>
+      <path id="Active_Floating_Node" d="M320 66 L420 66 C443.196 66 462 84.804 462 108 L462 108 C462 131.196 443.196 150 420 150 L320 150 C296.804 150 278 131.196 278 108 L278 108 C278 84.804 296.804 66 320 66 Z" fill="url(#active-gradient)"/>
     </g>
-    <path id="Secondary_Node" d="M306 328 L364 328 C387.196 328 406 346.804 406 370 L406 370 C406 393.196 387.196 412 364 412 L306 412 C282.804 412 264 393.196 264 370 L264 370 C264 346.804 282.804 328 306 328 Z" fill="#a1a1aa"/>
+    <path id="Todo_Node" d="M320 214 L404 214 C427.196 214 446 232.804 446 256 L446 256 C446 279.196 427.196 298 404 298 L320 298 C296.804 298 278 279.196 278 256 L278 256 C278 232.804 296.804 214 320 214 Z" fill="#ffffff" stroke="#a1a1aa" stroke-width="12"/>
+    <path id="Secondary_Node" d="M320 364 L378 364 C401.196 364 420 382.804 420 406 L420 406 C420 429.196 401.196 448 378 448 L320 448 C296.804 448 278 429.196 278 406 L278 406 C278 382.804 296.804 364 320 364 Z" fill="#a1a1aa"/>
   </g>
 </svg>
