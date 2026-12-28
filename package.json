@@ -1,8 +1,8 @@
 {
   "name": "branchlet",
-  "description": "Branchlet — break big tasks into small steps that float on top.",
+  "description": "Break big tasks into small steps that float on top — nested to-do lists in a Picture-in-Picture window.",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "scripts": {
     "dev": "wxt",
