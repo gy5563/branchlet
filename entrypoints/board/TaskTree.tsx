@@ -1,18 +1,24 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay,
-  useSortableItem,
-} from '../../components/ui/sortable';
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useDraggable,
+  useSensor,
+  useSensors,
+  type DragMoveEvent,
+  type DragStartEvent,
+} from '@dnd-kit/core';
 import {
   type Topic,
   type TaskNode,
   type CheckState,
   type Density,
+  type DropZone,
   checkState,
+  locate,
   progress,
   indentPx,
   isIndentCapped,
@@ -39,7 +45,36 @@ export interface TaskTreeProps {
   onOpenTimer: (id: string) => void;
   onTextChange: (id: string, text: string) => void;
   onDragStartTask: (id: string) => void;
-  onReorder: (activeId: string, overId: string) => void;
+  onMoveTask: (activeId: string, targetId: string, zone: DropZone) => void;
+}
+
+interface DropTarget {
+  id: string;
+  zone: DropZone;
+}
+
+// Top/bottom 30% of a row = insert before/after it at its level; the middle
+// band = drop inside it as a new subtask.
+const DROP_EDGE = 0.3;
+
+/** Pointer position of the event that started a drag (mouse/pointer or touch). */
+function activatorPoint(ev: Event): { x: number; y: number } | null {
+  const p = ev as PointerEvent;
+  if (typeof p.clientX === 'number' && typeof p.clientY === 'number') {
+    return { x: p.clientX, y: p.clientY };
+  }
+  const t = (ev as TouchEvent).touches?.[0] ?? (ev as TouchEvent).changedTouches?.[0];
+  return t ? { x: t.clientX, y: t.clientY } : null;
+}
+
+/** Ids of a node and everything below it (a task can't be dropped into its own subtree). */
+function collectSubtreeIds(node: TaskNode, out: Set<string>): void {
+  const stack: TaskNode[] = [node];
+  while (stack.length) {
+    const n = stack.pop()!;
+    out.add(n.id);
+    for (const c of n.children) stack.push(c);
+  }
 }
 
 // Parents are square — they check their whole subtree. Leaves are round.
@@ -107,7 +142,7 @@ interface TaskRowProps {
   node: TaskNode;
   depth: number;
   density: Density;
-  canDrag: boolean;
+  dropZone: DropZone | null;
   rev: number;
   focusedTaskId: string | null;
   fmtRemaining: (endsAt: number) => string;
@@ -128,7 +163,7 @@ function TaskRow({
   node,
   depth,
   density,
-  canDrag,
+  dropZone,
   rev,
   focusedTaskId,
   fmtRemaining,
@@ -144,7 +179,9 @@ function TaskRow({
   onOpenTimer,
   onTextChange,
 }: TaskRowProps) {
-  const { listeners } = useSortableItem();
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, isDragging } = useDraggable({
+    id: node.id,
+  });
   const fieldRef = React.useRef<TaskField | null>(null);
   const hasChildren = node.children.length > 0;
   const state = checkState(node);
@@ -163,55 +200,32 @@ function TaskRow({
     autosizeField(el);
   }, [node.text, rev]);
 
-  const handleRowMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!canDrag) return;
-    if (
-      (e.target as HTMLElement).closest(
-        'button, input, textarea, [data-timer-id], [data-no-drag]',
-      )
-    ) {
-      return;
-    }
-    (listeners?.onMouseDown as ((ev: React.MouseEvent) => void) | undefined)?.(e);
-  };
-
-  const handleRowTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (!canDrag) return;
-    if (
-      (e.target as HTMLElement).closest(
-        'button, input, textarea, [data-timer-id], [data-no-drag]',
-      )
-    ) {
-      return;
-    }
-    (listeners?.onTouchStart as ((ev: React.TouchEvent) => void) | undefined)?.(e);
-  };
-
   return (
     <div
+      ref={setNodeRef}
       data-id={node.id}
+      data-drop={dropZone ?? undefined}
       className={
-        'row group flex min-w-full items-start gap-1 rounded-md px-1 py-0.5 hover:bg-neutral-100' +
+        'row group relative flex min-w-full items-start gap-1 rounded-md px-1 py-0.5 hover:bg-neutral-100' +
         (node.id === focusedTaskId ? ' row-active' : '') +
-        (timerDone ? ' row-timer-done' : '')
+        (timerDone ? ' row-timer-done' : '') +
+        (isDragging ? ' opacity-40' : '')
       }
       style={{ paddingLeft: `${indentPx(depth, density)}px` }}
-      onMouseDown={handleRowMouseDown}
-      onTouchStart={handleRowTouchStart}
     >
-      {canDrag ? (
-        <SortableItemHandle
-          data-drag-handle={node.id}
-          title="Drag to reorder (same level)"
-          aria-label={`Reorder ${node.text || 'task'}`}
-          className="mt-1 flex h-5 w-4 shrink-0 items-center justify-center rounded text-neutral-300 group-hover:text-neutral-400 hover:bg-neutral-100 hover:text-neutral-700"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <GripIcon />
-        </SortableItemHandle>
-      ) : (
-        <span className="mt-1 h-5 w-4 shrink-0" aria-hidden="true" />
-      )}
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        {...attributes}
+        {...listeners}
+        data-drag-handle={node.id}
+        title="Drag to move — drop on a task to nest, on its edge to reorder"
+        aria-label={`Move ${node.text || 'task'}`}
+        className="mt-1 flex h-5 w-4 shrink-0 cursor-grab touch-none select-none items-center justify-center rounded text-neutral-300 hover:bg-neutral-100 hover:text-neutral-700 active:cursor-grabbing"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <GripIcon />
+      </button>
 
       {hasChildren ? (
         <button
@@ -367,7 +381,7 @@ function DragOverlayRow({
     <div
       data-drag-overlay="true"
       className={
-        'flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
+        'pointer-events-none flex items-center gap-1 rounded-md border bg-white/95 px-1 py-0.5 font-sans text-neutral-800 shadow-lg ring-1 ring-neutral-900/5 ' +
         (isFocused ? 'border-neutral-400 bg-neutral-50/95' : 'border-neutral-300')
       }
       style={{ paddingLeft: `${indentPx(depth, density)}px` }}
@@ -381,6 +395,11 @@ function DragOverlayRow({
         </span>
       ) : (
         <span className="h-6 w-6 shrink-0" />
+      )}
+      {isIndentCapped(depth, density) && (
+        <span className="shrink-0 rounded bg-neutral-100 px-1 text-[10px] leading-4 tabular-nums text-neutral-400">
+          L{depth}
+        </span>
       )}
       <span className={cbClass(state, hasChildren)}>{cbGlyph(state)}</span>
       <span
@@ -414,100 +433,146 @@ interface SiblingListProps extends Omit<TaskTreeProps, 'topic'> {
   topic: Topic;
   nodes: TaskNode[];
   depth: number;
+  activeId: string | null;
+  drop: DropTarget | null;
 }
 
 function SiblingList(props: SiblingListProps) {
-  const {
-    nodes,
-    depth,
-    rev,
-    focusedTaskId,
-    overlayContainer,
-    fmtRemaining,
-    onDragStartTask,
-    onReorder,
-  } = props;
+  const { nodes, depth, drop } = props;
+  return (
+    <div className="flex min-w-full flex-col">
+      {nodes.map((node) => (
+        <div key={node.id} className="flex min-w-full flex-col">
+          <TaskRow
+            node={node}
+            depth={depth}
+            density={props.density}
+            dropZone={drop?.id === node.id ? drop.zone : null}
+            rev={props.rev}
+            focusedTaskId={props.focusedTaskId}
+            fmtRemaining={props.fmtRemaining}
+            onFocusTask={props.onFocusTask}
+            onToggleFold={props.onToggleFold}
+            onToggleDone={props.onToggleDone}
+            onAddSubtask={props.onAddSubtask}
+            onAddSibling={props.onAddSibling}
+            onIndent={props.onIndent}
+            onOutdent={props.onOutdent}
+            onDelete={props.onDelete}
+            onDeleteEmpty={props.onDeleteEmpty}
+            onOpenTimer={props.onOpenTimer}
+            onTextChange={props.onTextChange}
+          />
+          {!node.collapsed && node.children.length > 0 && (
+            <SiblingList {...props} nodes={node.children} depth={depth + 1} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
-  // Fresh array identity whenever rev changes (utils/tree mutates lists in place),
-  // while staying referentially stable during an active drag.
-  const itemsValue = React.useMemo(() => [...nodes], [nodes, rev]);
-  const canDrag = itemsValue.length > 1;
+/**
+ * One DndContext for the whole tree (not one per sibling list), so a task can
+ * be dragged across parents. The drop target is computed from the pointer:
+ * top/bottom edge of a row inserts before/after it at that level, the middle
+ * band nests inside it. Dragging a task onto itself or its own subtree is
+ * ignored (blocked set).
+ */
+function TreeDrag(props: TaskTreeProps & { topic: Topic }) {
+  const { topic, overlayContainer } = props;
+  const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [drop, setDrop] = React.useState<DropTarget | null>(null);
+  const blockedRef = React.useRef<Set<string>>(new Set());
+  const dropRef = React.useRef<DropTarget | null>(null);
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
+  );
+
+  const applyDrop = (next: DropTarget | null) => {
+    const cur = dropRef.current;
+    if ((cur?.id ?? null) === (next?.id ?? null) && (cur?.zone ?? null) === (next?.zone ?? null)) {
+      return;
+    }
+    dropRef.current = next;
+    setDrop(next);
+  };
+
+  const computeDrop = (clientX: number, clientY: number): DropTarget | null => {
+    const doc = overlayContainer?.ownerDocument ?? document;
+    const el = doc.elementFromPoint(clientX, clientY) as HTMLElement | null;
+    const row = el?.closest<HTMLElement>('#tree [data-id]');
+    const id = row?.dataset.id;
+    if (!id || blockedRef.current.has(id)) return null; // self / own subtree / outside the tree
+    const r = row.getBoundingClientRect();
+    const rel = (clientY - r.top) / Math.max(r.height, 1);
+    const zone: DropZone = rel < DROP_EDGE ? 'before' : rel > 1 - DROP_EDGE ? 'after' : 'inside';
+    return { id, zone };
+  };
+
+  const onDragStart = (e: DragStartEvent) => {
+    const id = String(e.active.id);
+    const loc = locate(topic.tasks, id);
+    const blocked = new Set<string>();
+    if (loc) collectSubtreeIds(loc.node, blocked);
+    blockedRef.current = blocked;
+    dropRef.current = null;
+    setActiveId(id);
+    setDrop(null);
+    props.onDragStartTask(id);
+  };
+
+  const onDragMove = (e: DragMoveEvent) => {
+    const p = activatorPoint(e.activatorEvent);
+    if (!p) return;
+    applyDrop(computeDrop(p.x + e.delta.x, p.y + e.delta.y));
+  };
+
+  const settle = (commit: boolean) => {
+    const active = activeId;
+    const target = dropRef.current;
+    blockedRef.current = new Set();
+    dropRef.current = null;
+    setActiveId(null);
+    setDrop(null);
+    if (commit && active && target) props.onMoveTask(active, target.id, target.zone);
+  };
+
+  const activeLoc = activeId ? locate(topic.tasks, activeId) : null;
+  const activeNode = activeLoc?.node ?? null;
 
   return (
-    <Sortable
-      value={itemsValue}
-      getItemValue={(n) => n.id}
-      getItemLabel={(n) => n.text || 'Untitled task'}
-      orientation="vertical"
-      onDragStart={(e) => {
-        onDragStartTask(String(e.active.id));
-      }}
-      onMove={({ activeIndex, overIndex }) => {
-        const activeNode = itemsValue[activeIndex];
-        const overNode = itemsValue[overIndex];
-        if (activeNode && overNode) {
-          onReorder(activeNode.id, overNode.id);
-        }
-      }}
+    <DndContext
+      sensors={sensors}
+      onDragStart={onDragStart}
+      onDragMove={onDragMove}
+      onDragEnd={() => settle(true)}
+      onDragCancel={() => settle(false)}
     >
-      <SortableContent className="flex min-w-full flex-col">
-        {itemsValue.map((node) => (
-          <SortableItem
-            key={node.id}
-            value={node.id}
-            className="flex min-w-full flex-col"
-          >
-            <TaskRow
-              node={node}
-              depth={depth}
-              density={props.density}
-              canDrag={canDrag}
-              rev={rev}
-              focusedTaskId={focusedTaskId}
-              fmtRemaining={fmtRemaining}
-              onFocusTask={props.onFocusTask}
-              onToggleFold={props.onToggleFold}
-              onToggleDone={props.onToggleDone}
-              onAddSubtask={props.onAddSubtask}
-              onAddSibling={props.onAddSibling}
-              onIndent={props.onIndent}
-              onOutdent={props.onOutdent}
-              onDelete={props.onDelete}
-              onDeleteEmpty={props.onDeleteEmpty}
-              onOpenTimer={props.onOpenTimer}
-              onTextChange={props.onTextChange}
-            />
-            {!node.collapsed && node.children.length > 0 && (
-              <SiblingList
-                {...props}
-                nodes={node.children}
-                depth={depth + 1}
+      <SiblingList {...props} nodes={topic.tasks} depth={1} activeId={activeId} drop={drop} />
+      {overlayContainer &&
+        createPortal(
+          <DragOverlay dropAnimation={null} style={{ pointerEvents: 'none' }}>
+            {activeNode && activeLoc ? (
+              <DragOverlayRow
+                node={activeNode}
+                depth={activeLoc.depth}
+                density={props.density}
+                isFocused={props.focusedTaskId === activeNode.id}
+                fmtRemaining={props.fmtRemaining}
               />
-            )}
-          </SortableItem>
-        ))}
-      </SortableContent>
-      <SortableOverlay container={overlayContainer}>
-        {({ value }) => {
-          const activeNode = itemsValue.find((n) => n.id === value);
-          if (!activeNode) return null;
-          return (
-            <DragOverlayRow
-              node={activeNode}
-              depth={depth}
-              density={props.density}
-              isFocused={focusedTaskId === activeNode.id}
-              fmtRemaining={fmtRemaining}
-            />
-          );
-        }}
-      </SortableOverlay>
-    </Sortable>
+            ) : null}
+          </DragOverlay>,
+          overlayContainer,
+        )}
+    </DndContext>
   );
 }
 
 export function TaskTree(props: TaskTreeProps) {
   const { topic } = props;
   if (!topic || topic.tasks.length === 0) return null;
-  return <SiblingList {...props} topic={topic} nodes={topic.tasks} depth={1} />;
+  return <TreeDrag {...props} topic={topic} />;
 }

@@ -14,7 +14,7 @@ import {
   addTask,
   addSiblingAfter,
   removeTask,
-  reorderTask,
+  moveTask,
   indentBlockReason,
   indentTask,
   outdentTask,
@@ -533,10 +533,10 @@ function renderTree(focusId?: string | null, caret?: number | null) {
       closeTimerPop();
       markActiveRow(id);
     },
-    onReorder: (activeTaskId, overTaskId) => {
+    onMoveTask: (activeTaskId, targetTaskId, zone) => {
       const cur = active();
       if (!cur) return;
-      if (reorderTask(cur, activeTaskId, overTaskId)) {
+      if (moveTask(cur, activeTaskId, targetTaskId, zone)) {
         renderTree();
         save();
       }
