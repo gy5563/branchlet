@@ -549,6 +549,12 @@ function renderTree(focusId?: string | null, caret?: number | null) {
     treeRoot.render(element);
   });
   if (!t) return;
+  // Tick-toggled class React never saw: strip it when the timer is gone/reset.
+  for (const row of treeEl.querySelectorAll<HTMLElement>('[data-id]')) {
+    const loc = locate(t.tasks, row.dataset.id!);
+    const done = !!loc?.node.timer && loc.node.timer.endsAt <= Date.now();
+    row.classList.toggle('row-timer-done', done);
+  }
   updateBadges();
   if (focusId) focusField(focusId, caret);
 }
@@ -966,13 +972,16 @@ void (async () => {
     for (const chip of treeEl.querySelectorAll<HTMLElement>('[data-timer-id]')) {
       const ends = Number(chip.dataset.ends);
       if (!Number.isFinite(ends)) continue;
-      if (ends > Date.now()) {
-        chip.textContent = fmtRemaining(ends);
-      } else if (chip.dataset.state !== 'done') {
-        chip.dataset.state = 'done';
-        chip.classList.add('timer-done');
-        chip.textContent = 'time’s up';
-        chip.closest('[data-id]')?.classList.add('row-timer-done');
+      // Reconcile from `ends` every tick, never from DOM state: React skips
+      // re-diffing attrs/classes that only the tick mutated (timer reset).
+      const done = ends <= Date.now();
+      const wasDone = chip.classList.contains('timer-done');
+      const row = chip.closest('[data-id]');
+      chip.dataset.state = done ? 'done' : 'running';
+      chip.classList.toggle('timer-done', done);
+      row?.classList.toggle('row-timer-done', done);
+      chip.textContent = done ? 'time’s up' : fmtRemaining(ends);
+      if (done && !wasDone) {
         const t = active();
         const loc = t && locate(t.tasks, chip.dataset.timerId!);
         setStatus(`Time’s up — ${loc?.node.text || 'task'}`);

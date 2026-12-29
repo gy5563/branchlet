@@ -133,9 +133,11 @@ button:not(:disabled):not([data-slot='sortable-item-handle']) {
   background-color: var(--color-amber-soft);
   color: var(--color-amber-ink);
 }
-/* Timed-up row: the one place color is allowed to shout. */
+/* Timed-up row: the one place color is allowed to shout. Border matches the
+   amber chip even when the row is also active (rule sits after .row-active). */
 #tree [data-id].row-timer-done {
   background-color: rgb(251 240 213 / 0.55);
+  border-color: var(--color-amber);
 }
 
 /* Fade-on-leave (PiP): dim everything except the active task row. Per-element
